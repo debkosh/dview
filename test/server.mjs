@@ -14,8 +14,7 @@ export const serve = port => new Promise(ok => {
     if (!f.startsWith(root) || !existsSync(f) || statSync(f).isDirectory()) { r.statusCode = 404; return r.end(); }
     r.setHeader('content-type', (types[extname(f)] || 'application/octet-stream') + '; charset=utf-8'); r.setHeader('cache-control', 'no-store');
     // The walls are the host's, not the page's: the frame may hold the viewer and nothing else, wherever its code tries to go.
-    // blob: is for printing.
-    if (f.endsWith('/test/host.html')) r.setHeader('content-security-policy', `frame-src http://${q.headers.host}/dist/viewer.html blob:`);
+    if (f.endsWith('/test/host.html')) r.setHeader('content-security-policy', `frame-src http://${q.headers.host}/dist/viewer.html`);
     if (u === '/dist/viewer.html') {
       // No address at all, for anything in the page: held by the browser and its network process, WebRTC with it.
       r.setHeader('connection-allowlist', '()'); r.setHeader('content-security-policy', 'sandbox allow-scripts');

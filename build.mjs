@@ -12,5 +12,6 @@ const r = await build({entryPoints: [root + 'src/viewer.js'], bundle: true, mini
 const script = r.outputFiles[0].text.replaceAll('</script', '<\\/script'), hash = 'sha256-' + createHash('sha256').update(script).digest('base64');
 mkdirSync(root + 'dist', {recursive: true});
 writeFileSync(root + 'dist/viewer.html', readFileSync(root + 'src/viewer.html', 'utf8').replace('HASH', hash).replace('CSS', () => readFileSync(root + 'src/viewer.css', 'utf8')).replace('SCRIPT', () => script));
+copyFileSync(root + 'src/host.js', root + 'dist/host.js');
 for (const f of ['pdfium.wasm', 'pdfium.js']) copyFileSync(root + 'vendor/pdfium/' + f, root + 'dist/' + f);
 console.log('dist/viewer.html', Math.round(script.length / 1024) + ' KB of script');
