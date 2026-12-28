@@ -1,0 +1,11 @@
+{
+  "updated": "2026-12-28T06:00:00Z",
+  "units": "metres",
+  "stations": [
+    { "name": "Whitby", "high": 5.4, "low": 0.9, "springs": true },
+    { "name": "Oban", "high": 4.0, "low": 0.7, "springs": false },
+    { "name": "Dover", "high": 6.80, "low": 0.8, "springs": null }
+  ],
+  "source": { "id": 12345678901234567890, "note": "Heights are above chart datum. A long note wraps under its own start, however narrow the window is, and says caf\u00e9 as it reads, with \"quotes\" kept." },
+  "empty": {}, "one": [1], "7": "seven", "1": "one"
+}
