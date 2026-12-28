@@ -43,6 +43,7 @@ async function open({name, type, size}) {
       changed: d => { if (d === doc) tell(); },
       part: n => ask({t: 'part', name: n}),
       password: wrong => ui.password(wrong),
+      failed: e => fail(mine, e),
     });
     if (mine !== opening) return format.close(got);
     doc = got;
@@ -50,11 +51,14 @@ async function open({name, type, size}) {
     ui.show(doc);
     await format.draw(doc, el);
     tell();
-  } catch (e) {
-    if (mine !== opening) return;
-    ui.failed(/\.pdf$/i.test(name));
-    say({t: 'failed', why: String(e?.message || e)});
-  }
+  } catch (e) { fail(mine, e); }
+}
+// Nothing of a file that failed stays, whether it failed on opening or later.
+function fail(mine, e) {
+  if (mine !== opening) return;
+  opening++; if (doc) { try { format.close(doc); } catch {} doc = null; }
+  ui.clear(); ui.failed(/\.pdf$/i.test(last.name));
+  say({t: 'failed', why: String(e?.message || e)});
 }
 
 const on = {

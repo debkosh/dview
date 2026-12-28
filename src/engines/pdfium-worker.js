@@ -42,7 +42,7 @@ const lines = (g, t) => take(32, o => {
   const out = [], n = M._FPDFText_CountChars(t); let run = null;
   for (let k = 0; k < n; k++) {
     const c = M._FPDFText_GetUnicode(t, k); if (c === 13 || c === 10 || !c) { run = null; continue; }
-    const s = c === 2 || c === 0xfffe ? '-' : String.fromCodePoint(c), v = view(o, 32);
+    const s = c === 2 || c === 0xfffe ? '-' : c > 0x10ffff || c < 0 ? '\ufffd' : String.fromCodePoint(c), v = view(o, 32);
     // The box of the whole letter, with the font's height, so that a line's letters share a top and a bottom.
     const b = !M._FPDFText_IsGenerated(t, k) && M._FPDFText_GetLooseCharBox(t, k, o) ? box(g, ...[0, 4, 8, 12].map(q => v.getFloat32(q, true))) : null;
     if (!b || !b[3]) { if (run) run[4] += s; continue; }
@@ -165,5 +165,8 @@ const does = {
   },
 };
 onmessage = async ({data}) => {
-  try { const r = await does[data.do](data); postMessage({id: data.id, r}, r?.px ? [r.px] : []); } catch (e) { postMessage({id: data.id, error: String(e?.message || e)}); }
+  try { const r = await does[data.do](data); postMessage({id: data.id, r}, r?.px ? [r.px] : []); } catch (e) {
+    // After a crash inside PDFium its memory can't be trusted for the next call.
+    postMessage({id: data.id, error: String(e?.message || e), fatal: e instanceof WebAssembly.RuntimeError || e instanceof RangeError});
+  }
 };

@@ -10,7 +10,7 @@ A document viewer in one sealed page, for any app with a web view: PDF, Markdown
 Only `src/engines/pdfium.js`, its worker and `vendor/pdfium` know PDFium. `src/formats/pdf.js` asks an engine for these, and
 nothing else in the viewer knows that there is one. Another engine is another file with the same `start`, named in one import.
 
-`start(part)` resolves to an engine; `part(name)` gives it its own files. Pages count from 0. A box is `[left, top, width, height]`
+`start(part, broke)` resolves to an engine; it calls `broke(error)` once if it crashes or hangs, and answers nothing after. `part(name)` gives it its own files. Pages count from 0. A box is `[left, top, width, height]`
 as fractions of the page as it is shown, so no engine's units or turns come out.
 
 | Call | Resolves to |

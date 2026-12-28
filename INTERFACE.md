@@ -68,8 +68,10 @@ Take it that a hostile file runs any code it likes in the page. What stops it is
 `node test/walls.mjs` runs hostile code through each way and counts what arrives. `OPEN=1` runs it with no walls, to show that the
 count works. A browser that doesn't know `Connection-Allowlist` leaves WebRTC open.
 
-Not proven, because they don't arrive with no walls either: a page moving itself to a `data:` address, the page's icon, a manifest, a name
-lookup ahead, connecting ahead, and a service worker.
+`W=header node test/walls.mjs` leaves only the walls it names. The header alone holds every request and every move; only it holds WebRTC.
+
+Not proven, because they don't arrive with no walls either: the page's icon, a manifest, a name lookup ahead, connecting ahead, and a
+service worker.
 
 The page's own policy, in `viewer.html`, is one more wall, but nothing rests on it.
 
@@ -81,7 +83,7 @@ One module in `src/formats/`, with a default export of five parts. A new format 
 - `types`: `{endings: ['.md'], mimes: ['text/markdown']}`
 - `async open(file, host)` returns a `doc`, and throws if the file can't be shown.
   `file` is `{name, type, size, read(from, length)}`, and `read` resolves to a Uint8Array.
-  `host` is `{link(address), changed(doc), part(name), password(wrong)}`. `password` asks on the page and resolves to what was typed.
+  `host` is `{link(address), changed(doc), part(name), password(wrong), failed(error)}`. `failed` is for a file that breaks after it opened. `password` asks on the page and resolves to what was typed.
 - `draw(doc, el)` fills `el`, which scrolls.
 - `find(doc, text, step)` returns `{n, of}`, or a promise of it.
 - `close(doc)`

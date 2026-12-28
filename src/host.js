@@ -16,7 +16,7 @@ export function dview({place, page, part, look, actions = [], on}) {
       if (![id, from, length].every(n => Number.isSafeInteger(n) && n >= 0) || length > MOST) return;
       const p = port, f = file; line = line.then(async () => { if (p !== port) return; const bytes = await f.slice(from, from + length).arrayBuffer(); p.postMessage({t: 'bytes', id, bytes}, [bytes]); }).catch(() => {});
     },
-    async part({id, name}) { if (!Number.isSafeInteger(id)) return; const p = port, bytes = await part(String(name)).catch(() => null); p.postMessage(bytes ? {t: 'bytes', id, bytes} : {t: 'bytes', id, error: 'no such part'}, bytes ? [bytes] : []); },
+    async part({id, name}) { if (!Number.isSafeInteger(id) || typeof name !== 'string') return; const p = port, bytes = await part(name).catch(() => null); p.postMessage(bytes ? {t: 'bytes', id, bytes} : {t: 'bytes', id, error: 'no such part'}, bytes ? [bytes] : []); },
     // Bytes the page made are taken only as the one answer to what was asked.
     saved(m) { if (m.bytes instanceof ArrayBuffer) waits.saved?.(m.bytes); delete waits.saved; },
     printable(m) { if (m.type === 'application/pdf' && m.bytes instanceof ArrayBuffer) waits.printable?.(m.bytes); delete waits.printable; },

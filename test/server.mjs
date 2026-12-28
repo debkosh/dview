@@ -5,6 +5,9 @@ import {extname, join, normalize} from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname, types = {'.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.pdf': 'application/pdf', '.md': 'text/markdown', '.json': 'application/json'};
 export const leaked = [];
+// W names the walls that stand, to try them one by one: W=header node test/walls.mjs
+const W = new Set((process.env.W || 'header,sandbox,csp,frame').split(','));
+const SANDBOX = 'allow-scripts' + (W.has('sandbox') ? '' : ' allow-popups allow-popups-to-escape-sandbox allow-top-navigation allow-downloads allow-forms allow-modals');
 export const serve = port => new Promise(ok => {
   const s = createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0]);
@@ -13,12 +16,14 @@ export const serve = port => new Promise(ok => {
     const f = join(root, normalize(u === '/' ? '/test/host.html' : u));
     if (!f.startsWith(root) || !existsSync(f) || statSync(f).isDirectory()) { r.statusCode = 404; return r.end(); }
     r.setHeader('content-type', (types[extname(f)] || 'application/octet-stream') + '; charset=utf-8'); r.setHeader('cache-control', 'no-store');
-    // The walls are the host's, not the page's: the frame may hold the viewer and nothing else, wherever its code tries to go.
-    if (f.endsWith('/test/host.html')) r.setHeader('content-security-policy', `frame-src http://${q.headers.host}/dist/viewer.html`);
-    if (u === '/dist/viewer.html') {
-      // No address at all, for anything in the page: held by the browser and its network process, WebRTC with it.
-      r.setHeader('connection-allowlist', '()'); r.setHeader('content-security-policy', 'sandbox allow-scripts');
-    }
+    // The walls are the host's, not the page's: the frame may hold the viewer and nothing else, wherever its code tries to go, and no
+    // address at all is allowed for anything in the page. The browser and its network process hold that, WebRTC with it.
+    const viewer = u === '/dist/viewer.html';
+    if (W.has('frame') && f.endsWith('/test/host.html')) r.setHeader('content-security-policy', `frame-src http://${q.headers.host}/dist/viewer.html`);
+    if (W.has('header') && viewer) r.setHeader('connection-allowlist', '()');
+    if (viewer) r.setHeader('content-security-policy', 'sandbox ' + SANDBOX);
+    if (viewer && !W.has('csp')) return r.end(readFileSync(f, 'utf8').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, ''));
+    if (u === '/dist/host.js') return r.end(readFileSync(f, 'utf8').replace("'allow-scripts'", `'${SANDBOX}'`));
     r.end(readFileSync(f));
   });
   s.listen(port, '127.0.0.1', () => ok(s));

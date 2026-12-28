@@ -7,14 +7,14 @@ const CSS = `.pdf{background:var(--round)}.pdf-pages{padding:16px 0 2px;width:ma
 .pdf-text span{position:absolute;color:transparent;white-space:pre;transform-origin:0 0;cursor:text;font-family:sans-serif}.pdf-text ::selection{background:rgb(14 116 233/.35)}.pdf-text br{position:absolute}.pdf-text br::selection{background:none}
 .pdf-text a{position:absolute;cursor:pointer}.pdf-fields{position:absolute;inset:0;container-type:size;pointer-events:none}.pdf-fields>*{position:absolute;margin:0;border:0;border-radius:2px;padding:0 2px;pointer-events:auto;background:rgb(14 165 233/.13);color:transparent;font-family:sans-serif;resize:none;appearance:none;color-scheme:light}
 .pdf-fields>:hover{background:rgb(14 165 233/.2)}.pdf-fields>:focus{outline:2px solid #0ea5e9;outline-offset:0}.pdf-fields>.pdf-type:focus{background:#fff;color:#111}.pdf-fields>.pdf-pick{color:#111;border:1px solid transparent;background:linear-gradient(rgb(14 165 233/.13) 0 0) padding-box,#fff padding-box}.pdf-fields>:disabled{background:none;opacity:1}.pdf-fields>.pdf-pick:disabled{background:#fff padding-box}.pdf-fields>.pdf-combo{padding-right:1.4em}
-.pdf-fields>.pdf-combo:not(:disabled){background:linear-gradient(45deg,transparent 50%,#4a5567 50%) right .85em center/.35em .35em no-repeat,linear-gradient(-45deg,transparent 50%,#4a5567 50%) right .5em center/.35em .35em no-repeat,linear-gradient(rgb(14 165 233/.13) 0 0) padding-box,#fff padding-box}.pdf-fields option{color:#111}.pdf-fields option:checked{background:#bfe3f7 linear-gradient(#bfe3f7 0 0)}.pdf-marks{mix-blend-mode:multiply;pointer-events:none}.pdf-marks i{position:absolute;background:var(--mark)}.pdf-marks i.now{background:var(--mark-now)}
+.pdf-fields>.pdf-combo:not(:disabled){background:linear-gradient(45deg,transparent 50%,#4a5567 50%) right .85em center/.35em .35em no-repeat,linear-gradient(-45deg,transparent 50%,#4a5567 50%) right .5em center/.35em .35em no-repeat,linear-gradient(rgb(14 165 233/.13) 0 0) padding-box,#fff padding-box}.pdf-fields option{color:#111}.pdf-fields option:checked{background:#bfe3f7 linear-gradient(#bfe3f7 0 0)}.pdf-bad{margin:0;padding:24px;color:#4a5567}.pdf-marks{mix-blend-mode:multiply;pointer-events:none}.pdf-marks i{position:absolute;background:var(--mark)}.pdf-marks i.now{background:var(--mark-now)}
 .phone .pdf-pages{padding-top:8px}.phone .pdf-page{margin-bottom:8px}`;
 const PX = 96 / 72, MOST = 16e6;
 export default {
   types: {endings: ['.pdf'], mimes: ['application/pdf', 'application/x-pdf']},
 
   async open(file, host) {
-    const [e, bytes] = await Promise.all([start(host.part), file.read(0, file.size)]);
+    const [e, bytes] = await Promise.all([start(host.part, host.failed), file.read(0, file.size)]);
     try {
       await e.load(bytes);
       let r = await e.open(), wrong = false;
@@ -64,7 +64,7 @@ export default {
             try {
               const px = await doc.e.draw(i, w, h), c = document.createElement('canvas'); c.width = w; c.height = h;
               c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0); sheets[i].querySelector('canvas')?.remove(); sheets[i].prepend(c); state[i].w = w;
-            } catch { state[i].bad = true; }
+            } catch { state[i].bad = true; sheets[i].replaceChildren(Object.assign(document.createElement('p'), {className: 'pdf-bad', textContent: "This page can't be shown."})); }
           } else if (t !== undefined) {
             try { words(t, await doc.e.text(t)); marks(t); if (doc.form) fields(t, await doc.e.fields(t)); } catch { state[t].bad = true; }
           } else return;

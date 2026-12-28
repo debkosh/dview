@@ -95,6 +95,11 @@ await Promise.all([
     const sub = await pull(q.p, q.f, ['small boats', 0, 0], ['Currents', 'end', 0]); ok('a line with links in it reads right', sub === 'small boats. More on the web, or go to Currents', JSON.stringify(sub)); await q.p.close();
     const t = await page('turned.pdf'); ok('a turned page has its text', await until(async () => (await t.f.locator('.pdf-text').first().textContent()).includes('L1.1'))); await t.p.close();
   })(),
+  // An engine that crashes, and one that never comes back.
+  ...[['crashes', "throw new WebAssembly.RuntimeError('crash')"], ['hangs', 'for (;;);']].map(async ([what, code]) => {
+    const p = await b.newPage(), f = p.frameLocator('iframe[title=Document]'); await p.route('**/dist/pdfium.js', r => r.fulfill({body: code, contentType: 'text/javascript'})); await p.goto(base + '#tides.pdf');
+    ok(`an engine that ${what} ends on the failure page`, await until(() => f.getByText("This PDF can't be shown").count(), 25000)); await p.close();
+  }),
   (async () => { const {p, f} = await page('signed.pdf'); await until(() => f.locator('.pdf-fields').count()); ok('a signed PDF is not filled in, and says why', await f.locator('.pdf-fields > :not(:disabled)').count() === 0 && /signed/.test(await f.locator('.pdf-fields > *').first().getAttribute('title'))); await p.close(); })(),
   (async () => { const {p, f, last} = await page('broken.pdf'); ok('a broken PDF says it, or shows what is left', await until(async () => (await f.locator('#note h1').count()) || (await last('shown'))?.pages)); await p.close(); })(),
   (async () => {
