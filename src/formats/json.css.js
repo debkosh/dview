@@ -76,12 +76,12 @@ export default `/* A row's sizes, in rem: a phone's are for a finger. json.js re
 }
 
 @media (hover: hover) {
-  .json-row:hover:not(.json-at) {
+  .json-row:hover:not(.json-picked) {
     background: color-mix(in srgb, currentColor 6%, transparent);
   }
 }
 
-.json-row.json-at {
+.json-row.json-picked {
   background: var(--chosen);
 }
 

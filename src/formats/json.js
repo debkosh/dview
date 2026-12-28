@@ -66,11 +66,18 @@ function show(doc) {
     const note = document.createElement('p');
     note.className = 'json-wrong';
     note.setAttribute('role', 'status');
-    note.textContent = `This isn’t valid JSON: line ${doc.broken.line}. ${doc.broken.why}.`;
+    note.textContent = `This isn’t valid JSON: ${wrongAt(doc)}.`;
     doc.el.prepend(note);
     reveal(doc.el, wrong);
   }
   doc.finder = new Finder(doc.el.querySelector('.text-source'), doc.el);
+}
+
+// wrongAt says what is wrong and where. What is missing where a line starts is missing before it.
+function wrongAt({ text, broken: { at, line, column, why } }) {
+  const words = why[0].toLowerCase() + why.slice(1);
+  const starts = !text.slice(at - column + 1, at).trim();
+  return words.endsWith('missing') && starts && line > 1 ? `${words} before line ${line}` : `line ${line}, ${words}`;
 }
 
 const items = (n) => (n === 1 ? '1 item' : `${n.toLocaleString('en')} items`);
@@ -83,7 +90,8 @@ class Tree {
     // Two levels open, or all of a small file.
     this.shut = new Uint8Array(kind.length);
     if (kind.length >= 100) for (let n = 1; n < kind.length; n++) if (this.#holds(n) && parent[n] !== 0) this.shut[n] = 1;
-    this.at = 0; // The row in hand.
+    this.at = 0; // The row in hand,
+    this.picked = false; // coloured once a press, a key or a find has picked it.
     this.words = '';
     this.found = [];
     this.n = 0;
@@ -143,6 +151,7 @@ class Tree {
       const row = e.target.closest('.json-row');
       if (!row || !getSelection().isCollapsed) return;
       this.at = +row.dataset.n;
+      this.picked = true;
       this.#holds(this.at) ? this.#fold(this.at, !this.shut[this.at]) : this.#rows();
     });
     this.box.addEventListener('keydown', (e) => this.#keyed(e));
@@ -237,14 +246,14 @@ class Tree {
     const row = document.createElement('div');
     const holds = this.#holds(n);
     const shut = this.shut[n] === 1;
-    row.className = `json-row${holds && count[n] ? ' json-folds' : ''}${n === this.at ? ' json-at' : ''}`;
+    row.className = `json-row${holds && count[n] ? ' json-folds' : ''}${n === this.at ? (this.picked ? ' json-at json-picked' : ' json-at') : ''}`;
     row.id = `json-${n}`;
     row.dataset.n = n;
     row.style.setProperty('--depth', this.depth[n]);
     row.style.setProperty('--before', this.#before(n));
     row.setAttribute('role', 'treeitem');
     row.setAttribute('aria-level', this.depth[n] + 1);
-    row.setAttribute('aria-selected', n === this.at);
+    row.setAttribute('aria-selected', this.picked && n === this.at);
     row.setAttribute('aria-posinset', index[n] + 1);
     row.setAttribute('aria-setsize', parent[n] < 0 ? 1 : count[parent[n]]);
     if (holds && count[n]) row.setAttribute('aria-expanded', !shut);
@@ -273,7 +282,7 @@ class Tree {
       const [a, b] = kind[n] === '{' ? '{}' : '[]';
       put('json-quiet', count[n] ? `${a} ${items(count[n])} ${b}` : `${a} ${b}`);
       const name = shut && this.#name(n);
-      if (name) put('json-quiet', ` name: ${name.slice(0, 80)}`);
+      if (name) put('json-quiet', `  ${name.slice(0, 80)}`);
     } else {
       const v = this.#value(n);
       put(kind[n] === '"' ? 'json-string' : 'json-other', v.slice(0, shownChars), 'value');
@@ -329,6 +338,7 @@ class Tree {
     }[e.key];
     if (!to) return;
     e.preventDefault();
+    this.picked = true;
     to();
   }
 
@@ -347,8 +357,10 @@ class Tree {
     } else {
       this.n = step(this.n, by, this.found.length);
     }
-    if (this.n) this.#go(this.found[this.n - 1].n);
-    else this.#rows();
+    if (this.n) {
+      this.picked = true;
+      this.#go(this.found[this.n - 1].n);
+    } else this.#rows();
     return { n: this.n, of: this.found.length };
   }
 }

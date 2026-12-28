@@ -87,6 +87,7 @@ for (const [kind, options] of [['desktop', { viewport: { width: 1080, height: 74
   await shot('json');
   const rows = () => p.locator('.json-row').count();
   const all = await rows();
+  is('no row is picked as it opens', (await p.locator('.json-picked').count()) === 0);
   is('a small file opens whole', all === 27, all);
   is('a long number is as the file has it', (await text()).includes('12345678901234567890') && (await text()).includes('6.80'));
   is('keys keep the file’s order', /empty[\s\S]*one[\s\S]*7[\s\S]*seven/.test(await text()));
@@ -96,9 +97,9 @@ for (const [kind, options] of [['desktop', { viewport: { width: 1080, height: 74
   is('folded, a row says how many', (await text()).includes('[ 3 items ]') && (await text()).includes('[ 1 item ]') && (await rows()) === 9, await text());
   f = await find('dover');
   is('find opens what is folded over a match', f.of === 1 && (await p.locator('mark.json-now').innerText()) === 'Dover', f);
-  is('a folded object says its name', (await text()).includes('0 : { 4 items } name: "Whitby"'), await text());
+  is('a folded object says its name', (await text()).includes('0 : { 4 items }  "Whitby"'), await text());
   await p.locator('.json-row[data-n="14"]').click();
-  is('a press on a row folds it', (await text()).includes('2 : { 4 items } name: "Dover"'), await text());
+  is('a press on a row folds it', (await text()).includes('2 : { 4 items }  "Dover"'), await text());
   await p.locator('.json-row[data-n="4"]').click();
   is('and opens it', (await text()).includes('name : "Whitby"\n'), await text());
   await p.locator('.json').focus();
@@ -106,13 +107,17 @@ for (const [kind, options] of [['desktop', { viewport: { width: 1080, height: 74
   is('the keys open and move', (await p.locator('.json-at').innerText()).replace(/\s/g, '') === 'name:"Whitby"');
   await p.keyboard.press('ArrowLeft');
   await p.keyboard.press('ArrowLeft');
+  is('and pick the row', (await p.locator('.json-picked').count()) === 1);
   is('and close', (await p.locator('.json-at').getAttribute('aria-expanded')) === 'false');
   await p.evaluate(() => act('raw'));
   is('raw is the file as it came', (await copied()).trim() === sample('stations.json').trim(), await copied());
 
   await show('broken.json');
   await shot('json-broken');
-  is('a broken file says which line, and marks it', (await text()).startsWith('This isn’t valid JSON: line 5.') && (await p.locator('.text-wrong').textContent()).includes('Oban') && (await p.locator('.text-wrong').isVisible()) && (await p.evaluate(() => doc.actions.length)) === 0);
+  is('a broken file says which line, and marks it', (await text()).startsWith('This isn’t valid JSON: a comma or ] is missing before line 5.') && (await p.locator('.text-wrong').textContent()).includes('Oban') && (await p.locator('.text-wrong').isVisible()) && (await p.evaluate(() => doc.actions.length)) === 0);
+
+  await show('same-line.json', '{"a": 1 "b": 2}');
+  is('what is missing inside a line says that line', (await text()).startsWith('This isn’t valid JSON: line 1, a comma or } is missing.'), await text());
 
   const big = JSON.stringify(Array.from({ length: 60000 }, (_, i) => ({ id: i, name: `station ${i}`, high: i / 7, on: true })));
   const time = async (what, limit, run) => { const t = Date.now(); await run(); const ms = Date.now() - t; console.log(`     ${kind}: ${what} ${ms} ms`); is(`${what} within ${limit} ms`, ms < limit, ms); };
