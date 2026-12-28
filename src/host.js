@@ -23,7 +23,7 @@ export function dview({place, page, part, look, actions = [], on}) {
     // The address as the browser reads it, which is what is shown and what is opened.
     link({address}) { const u = URL.canParse(address) && new URL(address); if (u && /^(https?|mailto):$/.test(u.protocol) && press()) on.link(u); },
     act({id}) { if (actions.some(a => a.id === id) && press()) on.act(id); },
-    shown(m) { on.shown?.({...m, title: String(m.title ?? ''), edited: !!m.edited, open: !!m.open}); }, found(m) { on.found?.(m); }, failed(m) { on.failed?.(m); },
+    shown(m) { on.shown?.({...m, title: file.name, edited: !!m.edited, open: !!m.open}); }, found(m) { on.found?.(m); }, failed(m) { on.failed?.(m); },
   };
   const ask = (t, answer) => new Promise(ok => { waits[answer] = ok; send({t}); });
   return {

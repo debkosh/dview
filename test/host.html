@@ -18,7 +18,7 @@ const view = dview({
     async act(id) {
       if (id === 'open') alert('A real host would hand the file to another app here.');
       if (id === 'download') { save(edited ? new Blob([await view.save()], {type: file.type}) : file, file.name); edited = false; }
-      if (id === 'print') open(URL.createObjectURL(new Blob([await view.print()], {type: 'application/pdf'})));
+      if (id === 'print') alert(`A real host would print the PDF of ${(await view.print()).byteLength} bytes here, without showing it as a page.`);
     },
   },
 });

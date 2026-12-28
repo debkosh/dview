@@ -19,7 +19,11 @@ export const serve = port => new Promise(ok => {
     // The walls are the host's, not the page's: the frame may hold the viewer and nothing else, wherever its code tries to go, and no
     // address at all is allowed for anything in the page. The browser and its network process hold that, WebRTC with it.
     const viewer = u === '/dist/viewer.html';
-    if (W.has('frame') && f.endsWith('/test/host.html')) r.setHeader('content-security-policy', `frame-src http://${q.headers.host}/dist/viewer.html`);
+    if (f.endsWith('/test/host.html')) {
+      // No other site may open or frame the host: the page inside could talk to it.
+      r.setHeader('cross-origin-opener-policy', 'same-origin');
+      r.setHeader('content-security-policy', "frame-ancestors 'none'" + (W.has('frame') ? `; frame-src http://${q.headers.host}/dist/viewer.html` : ''));
+    }
     if (W.has('header') && viewer) r.setHeader('connection-allowlist', '()');
     if (viewer) r.setHeader('content-security-policy', 'sandbox ' + SANDBOX);
     if (viewer && !W.has('csp')) return r.end(readFileSync(f, 'utf8').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, ''));

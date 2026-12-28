@@ -46,13 +46,16 @@ A host treats every message as coming from the document: it checks addresses, si
 - Give every file a page and a port of its own, and close the last file's first. Code from one file must not be there for the next.
 - Take every message as a hostile file's own words. Do one thing for each real press on the viewer that the host itself knows of: one `act`, or one `link`. A press anywhere else, such as the one that opened the file, doesn't count.
 - For a `link`, read the address first, and show and open that same reading, with its host by itself. An address can carry the file's words out.
-- Take `saved` and `printable` only as the one answer to what was just asked. Take `printable` only as a PDF, and never show what the page sends as a page of the host's own.
+- Take `saved` and `printable` only as the one answer to what was just asked. Take `printable` only as a PDF, and only print it. Never show what the page sends as a page or a tab: a link in it carries the file's words out.
+- Let no other site open or frame the host (`Cross-Origin-Opener-Policy: same-origin`, `frame-ancestors 'none'`), as the page inside could talk to it.
+- Name the tab by the file's name. The `title` in `shown` is the page's own words.
 - Answer `read` one at a time and with 8 MB at most, and check that numbers are numbers.
 - Give `read` only the open file, and `part` only the names in `dist/`.
 - While `shown` says `edited`, ask before the page is closed, reloaded or given another file, and don't put it to sleep. What was typed is only in the page until `save`.
 - On Android, let Back close the contents first: while `shown` says `open`, send `act` with `contents`.
 
-After a press, code in the page can write the clipboard. That stays, as Copy needs it.
+What a web page can't stop, and an engine can: code in the page can write the clipboard after a press, which Copy needs, take the keyboard
+without one, and fill the tab's history.
 
 ## The walls
 
@@ -70,8 +73,8 @@ count works. A browser that doesn't know `Connection-Allowlist` leaves WebRTC op
 
 `W=header node test/walls.mjs` leaves only the walls it names. The header alone holds every request and every move; only it holds WebRTC.
 
-Not proven, because they don't arrive with no walls either: the page's icon, a manifest, a name lookup ahead, connecting ahead, and a
-service worker.
+Not proven by this check, as they don't arrive here with no walls either: the page's icon, a manifest, a name lookup ahead, connecting ahead,
+and a service worker. In full Chromium all but the name lookup were seen without walls, and stopped by the header.
 
 The page's own policy, in `viewer.html`, is one more wall, but nothing rests on it.
 
