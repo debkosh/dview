@@ -29,6 +29,19 @@ const until = async (f, ms = 8000) => { const end = Date.now() + ms; let v; whil
   ok('text can be selected, line by line', /The Tides, Explained\s*\n/.test(text) && /1\. Why there are two\s*\n/.test(text), JSON.stringify(text.slice(0, 120)));
   const fits = await f.locator('.pdf-text').first().evaluate(t => { const r = t.getBoundingClientRect(); return [...t.querySelectorAll('span')].every(s => { const q = s.getBoundingClientRect(); return q.left >= r.left - 1 && q.right <= r.right + 1; }); });
   ok('and lies on the page', fits);
+  // A real drag, from and to points given beside a line of text.
+  const drag = async (a, b) => {
+    const at = async ([text, x, y]) => { const r = await f.locator('.pdf-text span', {hasText: text}).first().boundingBox(); return [x < 0 ? r.x + r.width - x : r.x + x, r.y + r.height / 2 + y]; };
+    const [p1, p2] = [await at(a), await at(b)]; await p.mouse.move(...p1); await p.mouse.down(); await p.mouse.move((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2, {steps: 4}); await p.mouse.move(...p2, {steps: 4}); await p.mouse.up();
+    return (await f.locator('body').evaluate(() => String(getSelection()))).trim();
+  };
+  await f.locator('#doc').evaluate(d => { d.scrollTop = 0; }); await p.waitForTimeout(100);
+  const h = 'Why there are two', first = /^Twice a day/;
+  let t = await drag([h, 1, 0], [h, 60, 80]); ok('a drag from a heading to the picture takes the heading only', /^(1\. )?Why there are two$/.test(t), JSON.stringify(t.slice(0, 200)));
+  t = await drag([h, 60, -22], [first, 100, 0]); ok('one from the gap above it takes the heading, and stops in the paragraph', /^1\. Why there are two\s+Twice a day/.test(t) && !t.includes('decides'), JSON.stringify(t.slice(0, 200)));
+  t = await drag([h, 60, 80], [h, 60, -22]); ok('and upwards the same', t === '1. Why there are two', JSON.stringify(t.slice(0, 200)));
+  t = await drag([first, 0, 0], [first, -40, 0]); ok('one to the margin takes the line', /^Twice a day.*work,$/.test(t), JSON.stringify(t.slice(0, 200)));
+  { const r = await f.locator('.pdf-text span', {hasText: first}).first().boundingBox(); await p.mouse.dblclick(r.x + 8, r.y + r.height / 2); ok('two presses take a word', (await f.locator('body').evaluate(() => String(getSelection()))).trim() === 'Twice'); }
   await f.locator('.pdf-text a[title^=https]').click(); await p.waitForTimeout(100); ok('a link goes to the host', (await last('link'))?.address === 'https://example.com/tides', JSON.stringify(await last('link')));
   await f.locator('.pdf-text a[title="Page 3"]').click(); ok('a link inside goes to its page', await until(async () => (await last('shown')).page === 3));
   const z = (await last('shown')).zoom; await f.locator('#strip [aria-label="Zoom in"]').click(); ok('zoom in', await until(async () => (await last('shown')).zoom > z)); ok('and keeps the page', (await last('shown')).page === 3);

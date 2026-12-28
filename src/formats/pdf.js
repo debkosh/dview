@@ -1,5 +1,6 @@
 // PDF: pages in a column, drawn as they come near and let go when far. The engine is behind the calls in README.md.
 import {start} from '../engines/pdfium.js';
+import {selecting} from './pdf-select.js';
 
 const CSS = `.pdf{background:var(--round)}.pdf-pages{padding:16px 0 2px;width:max-content;min-width:100%}.pdf-page{position:relative;margin:0 auto 14px;background:#fff;box-shadow:0 1px 4px rgb(0 0 0/.2)}
 .pdf-page canvas,.pdf-text,.pdf-marks{position:absolute;inset:0;width:100%;height:100%}.pdf-text{overflow:hidden;line-height:1;container-type:size}
@@ -127,7 +128,8 @@ export default {
       keep(() => { if (step === 0) mode = wide ? 'fit' : 'open'; else { mode = 'own'; doc.zoom = Math.min(5, Math.max(.1, to || (step > 0 ? steps.find(s => s > doc.zoom + .005) || 5 : steps.findLast(s => s < doc.zoom - .005) || .25))); } layout(); });
       doc.host.changed(doc); work();
     };
-    doc.stop = () => { ended = true; sized.disconnect(); el.removeEventListener('scroll', scrolled); };
+    const unselect = selecting(el, y => sheets[pageAt(el.scrollTop + y - el.getBoundingClientRect().top)].querySelector('.pdf-text'));
+    doc.stop = () => { ended = true; unselect(); sized.disconnect(); el.removeEventListener('scroll', scrolled); };
     layout(); scrolled();
   },
 

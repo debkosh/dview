@@ -52,10 +52,11 @@ export function frame({hostAct, changed, reload}) {
       sides = doc?.contents;
       const goto = make('div', {className: 'goto'});
       if (doc?.pages) goto.append(make('span', {textContent: 'Go to page'}), field(), 'of ' + doc.pages);
+      goto.hidden = !doc?.pages; const least = Math.min(...(sides || []).map(c => c.level || 0));
       side.replaceChildren(make('div', {className: 'handle'}), goto, make('ol', {}, ...(sides || []).map(c => {
         const b = make('button', {type: 'button', title: c.title, onclick: () => { c.go(); if (over()) contents(false); }}, make('span', {textContent: c.title}));
         if (c.page) b.append(make('i', {textContent: c.page}));
-        b.style.setProperty('--in', Math.min(c.level || 0, 6)); return make('li', {}, b);
+        b.style.setProperty('--in', Math.min((c.level || 0) - least, 6)); return make('li', {}, b);
       })));
     }
     const now = side.querySelector('[aria-current]'), b = side.querySelectorAll('li button')[doc?.at];
