@@ -1,0 +1,9 @@
+{
+  "name": "patra",
+  "version": "0.0.1",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": { "build": "node build.mjs", "try": "node build.mjs && node test/server.mjs", "test": "node build.mjs && node test/check.mjs" },
+  "devDependencies": { "esbuild": "^0.25.0" }
+}
