@@ -19,7 +19,7 @@ export default {
       let r = await e.open(), wrong = false;
       while (r.locked) { r = await e.open(await host.password(wrong)); wrong = true; }
       if (r.error || !r.pages) throw new Error(r.error || 'no pages');
-      const doc = {e, host, file, title: r.title, pages: r.pages, page: 1, sizes: r.sizes, zoom: 1, at: -1, found: [], now: -1, form: r.form, edited: false};
+      const doc = {e, host, file, title: r.title, pages: r.pages, page: 1, sizes: r.sizes, zoom: 1, at: -1, found: [], now: -1, form: r.form, signed: r.signed, edited: false};
       doc.contents = r.contents.map(c => ({...c, go: () => c.page && doc.goPage(c.page, c.top)}));
       doc.save = async () => ({type: 'application/pdf', bytes: doc.edited ? await e.save() : (await file.read(0, file.size)).buffer});
       doc.printable = doc.save;
@@ -101,7 +101,7 @@ export default {
         if (mark) { e.type = 'button'; e.setAttribute('role', f.kind === 'check' ? 'checkbox' : 'radio'); e.onclick = () => fill(f.k, {press: true}); }
         else if (f.kind === 'text') { e.autocomplete = 'off'; e.onchange = () => fill(f.k, {text: e.value}); }
         else { e.append(...f.options.map(o => Object.assign(document.createElement('option'), {textContent: o.title}))); if (f.kind === 'list') e.size = Math.max(2, f.options.length); e.onchange = () => fill(f.k, {option: e.selectedIndex}); }
-        if (f.locked) e.disabled = true; put(e, f); box.append(e);
+        if (f.locked || doc.signed) e.disabled = true; if (doc.signed) e.title = "This PDF is signed, and filling it in would break the signature."; put(e, f); box.append(e);
       }
       sheets[i].append(box);
     }

@@ -16,7 +16,7 @@ as fractions of the page as it is shown, so no engine's units or turns come out.
 | Call | Resolves to |
 |---|---|
 | `load(bytes)` | |
-| `open(password)` | `{pages, sizes, title, contents, form}`, or `{locked: true}`, or `{error}`. `sizes` is width and height in points for each page; `contents` is `[{title, level, page, top}]`, `page` from 1 |
+| `open(password)` | `{pages, sizes, title, contents, form, signed}`, or `{locked: true}`, or `{error}`. `sizes` is width and height in points for each page; `contents` is `[{title, level, page, top}]`, `page` from 1. A `signed` file isn't filled in, as `save` writes the file anew and would break the signature |
 | `draw(i, w, h)` | an ArrayBuffer of RGBA, `w` by `h` |
 | `text(i)` | `{runs: [[left, top, width, height, words]], links: [{at, page, top, address}]}` |
 | `find(i, words)` | a list of matches, each a list of boxes |

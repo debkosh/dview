@@ -54,7 +54,12 @@ const does = {
     take(8, p => { for (let i = 0; i < n; i++) { const ok = M._FPDF_GetPageSizeByIndexF(doc, i, p), v = view(p, 8); sizes[2 * i] = ok && v.getFloat32(0, true) || 612; sizes[2 * i + 1] = ok && v.getFloat32(4, true) || 792; } });
     startForms();
     const title = cstr('Title', k => take(1024, p => wide(p, Math.min(1024, M._FPDF_GetMetaText(doc, k, p, 1024)))));
-    return {pages: n, sizes, title: title.trim(), contents: this.contents(), form: !!form};
+    return {pages: n, sizes, title: title.trim(), contents: this.contents(), form: !!form, signed: this.signed()};
+  },
+  // Signed by someone, and not only with a place to sign.
+  signed() {
+    for (let i = 0; i < M._FPDF_GetSignatureCount(doc); i++) if (M._FPDFSignatureObj_GetContents(M._FPDF_GetSignatureObject(doc, i), 0, 0) > 0) return true;
+    return false;
   },
   contents() {
     const out = [], met = new Set();

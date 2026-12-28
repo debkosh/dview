@@ -61,6 +61,7 @@ await Promise.all([
     const got = [await field('boat').inputValue(), await field('overnight').getAttribute('aria-checked'), await field('berth, outer').getAttribute('aria-checked'), await field('harbour').inputValue(), await field('extras').inputValue()].join();
     ok('a filled form, saved and opened again, keeps it all', got === 'Kittiwake,true,true,Oban,Power', got); await p.close();
   })(),
+  (async () => { const {p, f} = await page('signed.pdf'); await until(() => f.locator('.pdf-fields').count()); ok('a signed PDF is not filled in, and says why', await f.locator('.pdf-fields > :not(:disabled)').count() === 0 && /signed/.test(await f.locator('.pdf-fields > *').first().getAttribute('title'))); await p.close(); })(),
   (async () => { const {p, f, last} = await page('broken.pdf'); ok('a broken PDF says it, or shows what is left', await until(async () => (await f.locator('#note h1').count()) || (await last('shown'))?.pages)); await p.close(); })(),
   (async () => {
     const {p, f, send, last} = await page('tides.pdf', {viewport: {width: 412, height: 860}, isMobile: true, hasTouch: true, deviceScaleFactor: 2.6}); await until(() => f.locator('.pdf-text span').count());
