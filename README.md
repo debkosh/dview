@@ -26,3 +26,9 @@ as fractions of the page as it is shown, so no engine's units or turns come out.
 | `end()` | |
 
 An engine without forms says `form: false`, and `fields`, `fill` and `save` are never asked for.
+
+## Not yet
+
+- Selecting on a turned page: the letters are right, but each has a box and a line of its own.
+- Letting go of a finger's selection handle in blank space goes by the browser's own rules.
+- Printing Markdown and JSON. Signatures, and forms that work things out by script.

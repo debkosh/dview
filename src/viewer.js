@@ -32,7 +32,12 @@ async function open({name, type, size}) {
   try {
     format = formatOf(name, type);
     if (!format) throw new Error('No format here knows this kind of file.');
-    const file = {name, type, size, read: async (from, length) => new Uint8Array(await ask({t: 'read', from, length}))};
+    const file = {name, type, size, async read(from, length) {
+      // The host gives a piece at a time.
+      const all = new Uint8Array(length), piece = 8 << 20;
+      for (let at = 0; at < length; at += piece) all.set(new Uint8Array(await ask({t: 'read', from: from + at, length: Math.min(piece, length - at)})), at);
+      return all;
+    }};
     const got = await format.open(file, {
       link: address => say({t: 'link', address: String(address)}),
       changed: d => { if (d === doc) tell(); },
