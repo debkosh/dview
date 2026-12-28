@@ -37,6 +37,22 @@ const rects = (t, g, from, count, f) => take(32, o => {
   for (let i = 0; i < n; i++) if (M._FPDFText_GetRect(t, i, o, o + 8, o + 16, o + 24)) { const v = view(o, 32), q = [0, 8, 16, 24].map(k => v.getFloat64(k, true)); out.push(f(box(g, ...q), q)); }
   return out;
 });
+// The letters in the file's own order, once each, in runs that go along one line.
+const lines = (g, t) => take(32, o => {
+  const out = [], n = M._FPDFText_CountChars(t); let run = null;
+  for (let k = 0; k < n; k++) {
+    const c = M._FPDFText_GetUnicode(t, k); if (c === 13 || c === 10 || !c) { run = null; continue; }
+    const s = c === 2 || c === 0xfffe ? '-' : String.fromCodePoint(c), v = view(o, 32);
+    // The box of the whole letter, with the font's height, so that a line's letters share a top and a bottom.
+    const b = !M._FPDFText_IsGenerated(t, k) && M._FPDFText_GetLooseCharBox(t, k, o) ? box(g, ...[0, 4, 8, 12].map(q => v.getFloat32(q, true))) : null;
+    if (!b || !b[3]) { if (run) run[4] += s; continue; }
+    const [x, y, w, h] = b, r = run && run[0] + run[2];
+    if (run && Math.min(y + h, run[1] + run[3]) - Math.max(y, run[1]) > Math.min(h, run[3]) / 2 && x > r - h / 2 && x < r + h * 1.5) {
+      const bottom = Math.max(run[1] + run[3], y + h); run[1] = Math.min(run[1], y); run[3] = bottom - run[1]; run[2] = Math.max(r, x + w) - run[0]; run[4] += s;
+    } else if (s.trim()) out.push(run = [x, y, w, h, s]);
+  }
+  return out;
+});
 const destPage = d => { const n = d ? M._FPDFDest_GetDestPageIndex(doc, d) : -1; return n >= 0 ? n + 1 : 0; };
 // How far down its page a place lies, as a fraction.
 const destTop = (d, p) => !p ? 0 : take(24, o => { if (!M._FPDFDest_GetLocationInPage(d, o, o + 4, o + 8, o + 12, o + 16, o + 20)) return 0; const v = view(o, 24); return v.getInt32(4, true) ? page(p - 1, g => Math.min(1, Math.max(0, box(g, 0, v.getFloat32(16, true), 0, v.getFloat32(16, true))[1]))) : 0; });
@@ -84,7 +100,7 @@ const does = {
   // A page's text in runs, each with its place, and its links.
   text({i}) {
     const got = page(i, g => ({
-      runs: text(g, t => take(16384, B => rects(t, g, 0, -1, (at, q) => { const n = M._FPDFText_GetBoundedText(t, ...q, B, 8191); return [...at, wide(B, n * 2).replace(/[\r\n\0]/g, '')]; }))),
+      runs: text(g, t => lines(g, t)),
       links: take(24, o => {
         const out = []; view(o, 4).setInt32(0, 0, true);
         while (out.length < 2000 && M._FPDFLink_Enumerate(g, o, o + 4)) {

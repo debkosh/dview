@@ -128,7 +128,7 @@ export default {
       keep(() => { if (step === 0) mode = wide ? 'fit' : 'open'; else { mode = 'own'; doc.zoom = Math.min(5, Math.max(.1, to || (step > 0 ? steps.find(s => s > doc.zoom + .005) || 5 : steps.findLast(s => s < doc.zoom - .005) || .25))); } layout(); });
       doc.host.changed(doc); work();
     };
-    const unselect = selecting(el, y => sheets[pageAt(el.scrollTop + y - el.getBoundingClientRect().top)].querySelector('.pdf-text'));
+    const unselect = selecting(el, y => { const i = pageAt(el.scrollTop + y - el.getBoundingClientRect().top); return {i, layer: sheets[i].querySelector('.pdf-text')}; });
     doc.stop = () => { ended = true; unselect(); sized.disconnect(); el.removeEventListener('scroll', scrolled); };
     layout(); scrolled();
   },

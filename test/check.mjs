@@ -74,6 +74,27 @@ await Promise.all([
     const got = [await field('boat').inputValue(), await field('overnight').getAttribute('aria-checked'), await field('berth, outer').getAttribute('aria-checked'), await field('harbour').inputValue(), await field('extras').inputValue()].join();
     ok('a filled form, saved and opened again, keeps it all', got === 'Kittiwake,true,true,Oban,Power', got); await p.close();
   })(),
+  (async () => {
+    // Drags given by words on the page: [words, right of their start, below their middle].
+    const pull = async (p, f, a, b) => {
+      const at = ([w, x, y]) => f.locator('body').evaluate((_, [w, x, y]) => { const t = document.createTreeWalker(document.querySelector('.pdf-text'), 4); for (let n; (n = t.nextNode());) { const i = n.data.indexOf(w); if (i >= 0) { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + w.length); const r = g.getBoundingClientRect(); return [(x === 'end' ? r.right : r.left) + (x === 'end' ? 1 : x), r.top + r.height / 2 + y]; } } }, [w, x, y]);
+      const o = await p.locator('iframe').boundingBox(), [p1, p2] = [await at(a), await at(b)]; await p.mouse.move(o.x + p1[0], o.y + p1[1]); await p.mouse.down(); await p.mouse.move(o.x + p2[0], o.y + p2[1], {steps: 8}); await p.mouse.up();
+      return (await f.locator('body').evaluate(() => String(getSelection()))).replace(/\s+/g, ' ').trim();
+    };
+    const {p, f} = await page('columns.pdf', {viewport: {width: 1100, height: 1300}}); await until(() => f.locator('.pdf-text span').count());
+    const all = await f.locator('.pdf-text').first().evaluate(t => t.textContent); ok('letters come once each', all.includes('Left head') && !/(L\d\.\d).{0,20}\1/.test(all), all.slice(0, 200));
+    const says = (what, t, from, to, never) => ok(what, t.startsWith(from) && t.endsWith(to) && !(never && never.test(t)), JSON.stringify([t.slice(0, 60), t.slice(-60), t.length]));
+    says('a drag down one column stays in it', await pull(p, f, ['L1.2', 0, 0], ['L2.3', 'end', 0]), 'L1.2', 'L2.3', /R\d/);
+    says('one from the left column up into the right goes by the text', await pull(p, f, ['L4.2', 0, 0], ['R1.2', 'end', 0]), 'L4.2', 'R1.2', /L[1-3]\.|R2/);
+    says('and the same backwards', await pull(p, f, ['R1.2', 'end', 0], ['L4.2', 0, 0]), 'L4.2', 'R1.2', /L[1-3]\.|R2/);
+    const edge = await f.locator('.pdf-text').first().evaluate(() => { const r = [...document.querySelectorAll('.pdf-text span')], L = Math.max(...r.filter(s => /^L\d|L\d\./.test(s.textContent)).map(s => s.getBoundingClientRect().right)), R = Math.min(...r.filter(s => /R\d\./.test(s.textContent)).map(s => s.getBoundingClientRect().left)); const l = r.find(s => s.textContent.includes('L2.3')); const n = l.firstChild, g = document.createRange(); g.setStart(n, n.data.indexOf('L2.3')); g.setEnd(n, n.data.indexOf('L2.3') + 1); return L + (R - L) * .7 - g.getBoundingClientRect().left; });
+    const gap = await pull(p, f, ['L1.2', 0, 0], ['L2.3', edge, 0]); ok('one let go between the columns stays where it began', gap.startsWith('L1.2') && gap.includes('L2.3') && !/R\d|L3/.test(gap), JSON.stringify(gap.slice(-120)));
+    await p.close();
+    const q = await page('tides.pdf'); await until(() => q.f.locator('.pdf-text span').count());
+    const wide = await pull(q.p, q.f, ['Why there are two', 0, 0], ['Why there are two', 240, 30]); ok('one let go far right of a heading, below it, takes the heading', wide === 'Why there are two', JSON.stringify(wide.slice(0, 120)));
+    const sub = await pull(q.p, q.f, ['small boats', 0, 0], ['Currents', 'end', 0]); ok('a line with links in it reads right', sub === 'small boats. More on the web, or go to Currents', JSON.stringify(sub)); await q.p.close();
+    const t = await page('turned.pdf'); ok('a turned page has its text', await until(async () => (await t.f.locator('.pdf-text').first().textContent()).includes('L1.1'))); await t.p.close();
+  })(),
   (async () => { const {p, f} = await page('signed.pdf'); await until(() => f.locator('.pdf-fields').count()); ok('a signed PDF is not filled in, and says why', await f.locator('.pdf-fields > :not(:disabled)').count() === 0 && /signed/.test(await f.locator('.pdf-fields > *').first().getAttribute('title'))); await p.close(); })(),
   (async () => { const {p, f, last} = await page('broken.pdf'); ok('a broken PDF says it, or shows what is left', await until(async () => (await f.locator('#note h1').count()) || (await last('shown'))?.pages)); await p.close(); })(),
   (async () => {
