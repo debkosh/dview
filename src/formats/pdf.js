@@ -4,7 +4,8 @@ import workerSource from './pdf-worker.js?text';
 const CSS = `.pdf{background:var(--round)}.pdf-pages{padding:16px 0 2px;width:max-content;min-width:100%}.pdf-page{position:relative;margin:0 auto 14px;background:#fff;box-shadow:0 1px 4px rgb(0 0 0/.2)}
 .pdf-page canvas,.pdf-text,.pdf-marks{position:absolute;inset:0;width:100%;height:100%}.pdf-text{overflow:hidden;line-height:1;container-type:size}
 .pdf-text span{position:absolute;color:transparent;white-space:pre;transform-origin:0 0;cursor:text;font-family:sans-serif}.pdf-text ::selection{background:rgb(14 116 233/.35)}
-.pdf-text a{position:absolute;cursor:pointer}.pdf-marks{mix-blend-mode:multiply;pointer-events:none}.pdf-marks i{position:absolute;background:var(--mark)}.pdf-marks i.now{background:var(--mark-now)}
+.pdf-text a{position:absolute;cursor:pointer}.pdf-fields{position:absolute;inset:0;container-type:size;pointer-events:none}.pdf-fields>*{position:absolute;margin:0;border:0;border-radius:2px;padding:0 2px;pointer-events:auto;background:rgb(14 165 233/.13);color:transparent;font-family:sans-serif;resize:none;appearance:none;color-scheme:light}
+.pdf-fields>:hover{background:rgb(14 165 233/.2)}.pdf-fields>:focus{outline:2px solid #0ea5e9;outline-offset:0}.pdf-fields>.pdf-type:focus{background:#fff;color:#111}.pdf-fields option{color:#111;background:#fff}.pdf-marks{mix-blend-mode:multiply;pointer-events:none}.pdf-marks i{position:absolute;background:var(--mark)}.pdf-marks i.now{background:var(--mark-now)}
 .phone .pdf-pages{padding-top:8px}.phone .pdf-page{margin-bottom:8px}`;
 const PX = 96 / 72, MOST = 16e6;
 const blob = s => URL.createObjectURL(new Blob([s], {type: 'text/javascript'}));
@@ -29,9 +30,10 @@ export default {
       let r = await e.ask('open'), wrong = false;
       while (r.error === 4) { r = await e.ask('open', {password: await host.password(wrong)}); wrong = true; }
       if (r.error || !r.pages) throw new Error('PDFium error ' + r.error);
-      const doc = {e, host, file, title: r.title, pages: r.pages, page: 1, sizes: r.sizes, zoom: 1, at: -1, found: [], now: -1};
+      const doc = {e, host, file, title: r.title, pages: r.pages, page: 1, sizes: r.sizes, zoom: 1, at: -1, found: [], now: -1, form: r.form, edited: false};
       doc.contents = r.contents.map(c => ({...c, go: () => c.page && doc.goPage(c.page)}));
-      doc.printable = async () => ({type: 'application/pdf', bytes: (await file.read(0, file.size)).buffer});
+      doc.save = async () => ({type: 'application/pdf', bytes: doc.edited ? (await e.ask('save')).px : (await file.read(0, file.size)).buffer});
+      doc.printable = doc.save;
       return doc;
     } catch (x) { e.end(); throw x; }
   },
@@ -74,7 +76,7 @@ export default {
               c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0); sheets[i].querySelector('canvas')?.remove(); sheets[i].prepend(c); state[i].w = w;
             } catch { state[i].bad = true; }
           } else if (t !== undefined) {
-            try { words(t, await doc.e.ask('text', {i: t})); marks(t); } catch { state[t].bad = true; }
+            try { words(t, await doc.e.ask('text', {i: t})); marks(t); if (doc.form) fields(t, await doc.e.ask('fields', {i: t})); } catch { state[t].bad = true; }
           } else return;
         }
       } finally { busy = false; }
@@ -93,6 +95,26 @@ export default {
         a.title = l.address || 'Page ' + l.page; a.onclick = () => l.page ? doc.goPage(l.page) : doc.host.link(l.address); a.onkeydown = e => { if (e.key === 'Enter') a.onclick(); }; t.append(a);
       }
       sheets[i].querySelector('.pdf-text')?.remove(); sheets[i].append(t); state[i].text = true;
+    }
+    // Real fields over the page's own: the browser's typing, keyboards and names, with PDFium holding the values.
+    function fields(i, list) {
+      sheets[i].querySelector('.pdf-fields')?.remove(); if (!list.length) return;
+      const box = Object.assign(document.createElement('div'), {className: 'pdf-fields'}), H = S[2 * i + 1];
+      const fill = async m => {
+        await doc.e.ask('fill', {i, ...m}); doc.edited = true; for (const s of state) s.w = 0; doc.host.changed(doc); work();
+        const now = await doc.e.ask('fields', {i}); now.forEach(f => { const e = box.querySelector(`[data-k="${f.k}"]`); if (e && e !== document.activeElement) put(e, f); });
+      };
+      const put = (e, f) => { if (f.kind === 'check' || f.kind === 'radio') e.setAttribute('aria-checked', f.on); else if (f.kind === 'text') e.value = e.was = f.value; else e.selectedIndex = f.options.findIndex(o => o.on); };
+      for (const f of list) {
+        const mark = f.kind === 'check' || f.kind === 'radio', e = document.createElement(mark ? 'button' : f.kind === 'text' ? f.lines ? 'textarea' : 'input' : 'select'), [x, y, w, h] = f.at;
+        e.dataset.k = f.k; e.setAttribute('aria-label', f.title || f.name); if (f.needed) e.setAttribute('aria-required', 'true'); if (!mark) e.className = 'pdf-type'; if (f.secret) e.type = 'password';
+        e.style.cssText = `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%;font-size:${f.lines ? 1000 / H : Math.min(h * 65, 1200 / H)}cqh`;
+        if (mark) { e.type = 'button'; e.setAttribute('role', f.kind === 'check' ? 'checkbox' : 'radio'); e.onclick = () => fill({k: f.k, press: true}); }
+        else if (f.kind === 'text') { e.autocomplete = 'off'; e.onchange = () => fill({k: f.k, text: e.value}); }
+        else { e.append(...f.options.map(o => Object.assign(document.createElement('option'), {textContent: o.title}))); if (f.kind === 'list') e.size = Math.max(2, f.options.length); e.onchange = () => fill({k: f.k, option: e.selectedIndex}); }
+        if (f.locked) e.disabled = true; put(e, f); box.append(e);
+      }
+      sheets[i].append(box);
     }
     function marks(i) {
       sheets[i].querySelector('.pdf-marks')?.remove(); const mine = doc.found.filter(f => f.i === i); if (!mine.length) return;

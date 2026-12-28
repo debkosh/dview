@@ -1,10 +1,29 @@
 // PDFium in a worker: a file goes in once, and pages come out as pixels, text, links and matches.
-let M, doc, bytes = 0, seen = new Map();
+let M, doc, bytes = 0, form = 0, current = 0;
 const u8 = () => M.HEAPU8, view = (p, n) => new DataView(u8().buffer, p, n);
 const take = (n, f) => { const p = M._malloc(n); try { return f(p); } finally { M._free(p); } };
 const cstr = (s, f) => { const b = new TextEncoder().encode(s + '\0'); return take(b.length, p => { u8().set(b, p); return f(p); }); };
 const wide = (p, n) => new TextDecoder('utf-16le').decode(u8().slice(p, p + n)).replace(/\0+$/, '');
-const page = (i, f) => { const g = M._FPDF_LoadPage(doc, i); if (!g) throw new Error('page'); try { return f(g); } finally { M._FPDF_ClosePage(g); } };
+const page = (i, f) => {
+  const g = M._FPDF_LoadPage(doc, i); if (!g) throw new Error('page'); current = g;
+  if (form) M._FORM_OnAfterLoadPage(g, form);
+  try { return f(g); } finally { if (form) M._FORM_OnBeforeClosePage(g, form); current = 0; M._FPDF_ClosePage(g); }
+};
+const wideIn = (s, f) => take(s.length * 2 + 2, p => { const v = view(p, s.length * 2 + 2); for (let k = 0; k <= s.length; k++) v.setUint16(k * 2, k < s.length ? s.charCodeAt(k) : 0, true); return f(p); });
+const wideOut = f => { const n = f(0, 0); return n > 2 && n < 1e6 ? take(n, p => { f(p, n); return wide(p, n); }) : ''; };
+
+// PDFium's form filling calls back for what a window would do. The page does all of that itself, so each does nothing.
+function startForms() {
+  if (!M._FPDF_GetFormType(doc)) return;
+  const none = (sig, r = 0) => addFunction(() => r, sig), info = M._malloc(256); u8().fill(0, info, info + 256); const v = view(info, 256);
+  [none('vi'), none('viidddd'), none('viidddd'), none('vii'), none('iiii'), none('vii'), addFunction(p => u8().fill(0, p, p + 16), 'vii'), none('vi'),
+    addFunction(() => current, 'iiii'), addFunction(() => current, 'iii'), none('iii'), none('vii'), none('viiii'), none('vii'), none('viiiii')].forEach((f, k) => v.setInt32(4 + 4 * k, f, true));
+  v.setInt32(0, 1, true); form = M._FPDFDOC_InitFormFillEnvironment(doc, info);
+  if (form) M._FPDF_SetFormFieldHighlightAlpha(form, 0);
+}
+const KIND = {2: 'check', 3: 'radio', 4: 'combo', 5: 'list', 6: 'text'};
+const annot = (g, k, f) => { const a = M._FPDFPage_GetAnnot(g, k); if (!a) return; try { return f(a); } finally { M._FPDFPage_CloseAnnot(a); } };
+const place = a => take(16, p => { if (!M._FPDFAnnot_GetRect(a, p)) return [0, 0, 0, 0]; const v = view(p, 16); return [0, 4, 8, 12].map(o => v.getFloat32(o, true)); });
 const text = (g, f) => { const t = M._FPDFText_LoadPage(g); try { return f(t); } finally { M._FPDFText_ClosePage(t); } };
 
 // A box on the page as fractions of it from the top left, with the page's own turn and crop counted in.
@@ -31,8 +50,9 @@ const does = {
     if (!doc) return {error: M._FPDF_GetLastError()};
     const n = M._FPDF_GetPageCount(doc), sizes = new Float32Array(n * 2);
     take(8, p => { for (let i = 0; i < n; i++) { const ok = M._FPDF_GetPageSizeByIndexF(doc, i, p), v = view(p, 8); sizes[2 * i] = ok && v.getFloat32(0, true) || 612; sizes[2 * i + 1] = ok && v.getFloat32(4, true) || 792; } });
+    startForms();
     const title = cstr('Title', k => take(1024, p => wide(p, Math.min(1024, M._FPDF_GetMetaText(doc, k, p, 1024)))));
-    return {pages: n, sizes, title: title.trim(), contents: this.contents()};
+    return {pages: n, sizes, title: title.trim(), contents: this.contents(), form: !!form};
   },
   contents() {
     const out = [], met = new Set();
@@ -50,6 +70,7 @@ const does = {
     return page(i, g => {
       const b = M._FPDFBitmap_Create(w, h, 0); if (!b) throw new Error('memory');
       M._FPDFBitmap_FillRect(b, 0, 0, w, h, 0xffffffff); M._FPDF_RenderPageBitmap(b, g, 0, 0, w, h, 0, 0x11);
+      if (form) M._FPDF_FFLDraw(form, b, g, 0, 0, w, h, 0, 0x11);
       const p = M._FPDFBitmap_GetBuffer(b), px = u8().slice(p, p + w * h * 4).buffer; M._FPDFBitmap_Destroy(b); return {px};
     });
   },
@@ -69,6 +90,44 @@ const does = {
         return out;
       }),
     }));
+  },
+  // The fields of a page a person can fill: their kind, place, words and value.
+  fields({i}) {
+    if (!form) return [];
+    return page(i, g => {
+      const out = [], n = Math.min(M._FPDFPage_GetAnnotCount(g), 5000);
+      for (let k = 0; k < n; k++) annot(g, k, a => {
+        if (M._FPDFAnnot_GetSubtype(a) !== 20) return;
+        const kind = KIND[M._FPDFAnnot_GetFormFieldType(form, a)], flags = M._FPDFAnnot_GetFormFieldFlags(form, a), hidden = M._FPDFAnnot_GetFlags(a) & 0x22; if (!kind || hidden) return;
+        const str = f => wideOut((p, m) => M[f](form, a, p, m)), count = kind === 'combo' || kind === 'list' ? Math.min(Math.max(M._FPDFAnnot_GetOptionCount(form, a), 0), 2000) : 0;
+        const [l, t, r, b] = place(a);
+        out.push({k, kind, at: box(g, l, t, r, b), name: str('_FPDFAnnot_GetFormFieldName'), title: str('_FPDFAnnot_GetFormFieldAlternateName'), value: str('_FPDFAnnot_GetFormFieldValue'), locked: !!(flags & 1), needed: !!(flags & 2),
+          lines: kind === 'text' && !!(flags & 1 << 12), secret: kind === 'text' && !!(flags & 1 << 13), on: (kind === 'check' || kind === 'radio') && !!M._FPDFAnnot_IsChecked(form, a),
+          options: Array.from({length: count}, (_, o) => ({title: wideOut((p, m) => M._FPDFAnnot_GetOptionLabel(form, a, o, p, m)), on: !!M._FPDFAnnot_IsOptionSelected(form, a, o)}))});
+      });
+      return out;
+    });
+  },
+  // Fills one field as a person would, so PDFium holds it to the field's own rules and draws it in the field's own font.
+  fill({i, k, text: words, option, press}) {
+    return page(i, g => annot(g, k, a => {
+      const [l, t, r, b] = place(a), x = (l + r) / 2, y = (t + b) / 2;
+      if (press) { M._FORM_OnMouseMove(form, g, 0, x, y); M._FORM_OnLButtonDown(form, g, 0, x, y); M._FORM_OnLButtonUp(form, g, 0, x, y); }
+      else {
+        if (!M._FORM_SetFocusedAnnot(form, a)) throw new Error('field');
+        if (option !== undefined) M._FORM_SetIndexSelected(form, g, option, 1);
+        else { M._FORM_SelectAllText(form, g); wideIn(words, p => M._FORM_ReplaceSelection(form, g, p)); }
+      }
+      M._FORM_ForceToKillFocus(form);
+      return {value: wideOut((p, m) => M._FPDFAnnot_GetFormFieldValue(form, a, p, m))};
+    }));
+  },
+  // The file with what was filled in, written whole: PDFium's other way, adding at the end, leaves out a /Type and the Mac refuses the file.
+  save() {
+    const got = []; let n = 0;
+    const write = addFunction((_, p, m) => { got.push(u8().slice(p, p + m)); n += m; return 1; }, 'iiii');
+    const ok = take(8, p => { const v = view(p, 8); v.setInt32(0, 1, true); v.setInt32(4, write, true); return M._FPDF_SaveAsCopy(doc, p, 2); }); removeFunction(write);
+    if (!ok) throw new Error('save'); const out = new Uint8Array(n); let at = 0; for (const b of got) { out.set(b, at); at += b.length; } return {px: out.buffer};
   },
   find({i, what}) {
     return page(i, g => text(g, t => {

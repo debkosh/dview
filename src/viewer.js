@@ -19,7 +19,7 @@ function tell() {
   say({t: 'shown', title: doc.title, pages: doc.pages, page: doc.page, zoom: doc.zoom,
     actions: [...(doc.contents?.length || doc.pages ? [{id: 'contents', title: 'Contents'}] : []), ...(doc.actions || []).map(({id, title, on, off, group}) => ({id, title, on, off, group}))],
     contents: (doc.contents || []).map(({title, level, page}) => ({title, level, page})),
-    can: {find: true, print: !!doc.printable, zoom: !!doc.setZoom, page: !!doc.goPage}});
+    can: {find: true, print: !!doc.printable, zoom: !!doc.setZoom, page: !!doc.goPage, save: !!doc.save}, edited: !!doc.edited});
 }
 
 async function open({name, type, size}) {
@@ -65,6 +65,7 @@ const on = {
   async find({text, step = 0}) { const d = doc; if (d) { const r = await format.find(d, text, step); if (r && d === doc) say({t: 'found', ...r}); } },
   page: ({page}) => doc?.goPage?.(page),
   zoom: ({step, to}) => doc?.setZoom?.({step, to}),
+  async save() { if (doc?.save) { const {type, bytes} = await doc.save(); say({t: 'saved', type, bytes}, [bytes]); } },
   async print() { if (doc?.printable) { const {type, bytes} = await doc.printable(); say({t: 'printable', type, bytes}, [bytes]); } },
 };
 

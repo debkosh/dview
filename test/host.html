@@ -17,7 +17,8 @@ const on = {
   async read({id, from, length}) { const bytes = await file.slice(from, from + length).arrayBuffer(); port.postMessage({t: 'bytes', id, bytes}, [bytes]); },
   async part({id, name}) { if (!PARTS.includes(name)) return port.postMessage({t: 'bytes', id, error: 'no such part'}); const bytes = await (await fetch('/dist/' + name)).arrayBuffer(); port.postMessage({t: 'bytes', id, bytes}, [bytes]); },
   shown({title}) { document.title = title; }, found({n, of}) { $('n').textContent = `${n} of ${of}`; },
-  act({id}) { id === 'download' ? save(file, file.name) : port.postMessage({t: 'print'}); },
+  saved({type, bytes}) { window.savedBytes = bytes; if (!window.quiet) save(new Blob([bytes], {type}), file.name); },
+  act({id}) { id === 'download' ? port.postMessage({t: 'save'}) : port.postMessage({t: 'print'}); },
   printable({type, bytes}) { const f = document.createElement('iframe'); f.style.display = 'none'; f.src = URL.createObjectURL(new Blob([bytes], {type})); f.onload = () => f.contentWindow.print(); document.body.append(f); },
   link({address}) { if (/^(https?|mailto):/i.test(address) && confirm('Open ' + address + '?')) open(address, '_blank', 'noopener'); },
 };

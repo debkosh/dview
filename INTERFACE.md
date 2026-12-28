@@ -19,6 +19,7 @@ The host posts one message, `"port"`, with a MessagePort. All else goes over tha
 | `page` | `page` | Goes to a page. |
 | `zoom` | `step` 1, -1 or 0 (as it opened), or `to` (1 is 100%) | |
 | `print` | | Answered by `printable`. |
+| `save` | | Answered by `saved`: the file with what was filled in, or the file as it came. |
 
 ## Viewer to host
 
@@ -27,11 +28,12 @@ The host posts one message, `"port"`, with a MessagePort. All else goes over tha
 | `ready` | `version, endings, types` | What it can show. |
 | `read` | `id, from, length` | Asks for a piece of the file. |
 | `part` | `id, name` | Asks for a file that ships beside the viewer, such as `pdfium.wasm`. The host answers only the names it ships. |
-| `shown` | `title, pages, page, zoom, actions, contents, can` | What is on show; again whenever it changes. |
+| `shown` | `title, pages, page, zoom, actions, contents, can, edited` | What is on show; again whenever it changes. |
 | `found` | `n, of` | |
 | `act` | `id` | One of the host's buttons was pressed. |
 | `link` | `address` | The person pressed a link. The host decides. |
 | `printable` | `type, bytes` | |
+| `saved` | `type, bytes` | |
 | `failed` | `why` | Its words are on the page already. |
 
 A host treats every message as coming from the document: it checks addresses, sizes and names itself.
@@ -56,7 +58,7 @@ A `doc` may carry these; after a change, call `host.changed(doc)`:
 - `contents: [{title, level, page, go()}]`, and `at`, the index of the one in view.
 - `pages`, `page`, `goPage(n)`
 - `zoom`, `setZoom({step, to})`
-- `printable()`, which resolves to `{type, bytes}`
+- `printable()` and `save()`, which resolve to `{type, bytes}`, and `edited`, true once something was filled in
 
 The frame (`src/frame.js`) draws the strip, the contents, the phone's page mark, the password field and the failure page.
 A format draws only its content.
