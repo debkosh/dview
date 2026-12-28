@@ -18,6 +18,8 @@ createServer((q, r) => {
     const n = names[at], code = JSON.stringify(`{const L=${JSON.stringify(L)},U=${port[n] || port.webrtc};${add}try{${ways[n]}}catch(e){}}`.replaceAll('127.0.0.1:\'+U', HOST + ":'+U")).replaceAll('</', '<\\/');
     return r.end(`<body style="height:90vh;font:20px sans-serif"><p>${n}<script>let done;const go=()=>{if(done)return;done=1;parent.postMessage('ran','*');(0,eval)(${code})};addEventListener('pointerup',()=>setTimeout(go,50));setTimeout(go,${STEP - 1200})</script>`);
   }
+  // A top page in a sandbox, whose link names another app: a press on it shouldn't get there.
+  if (q.url === '/app-link' || q.url === '/app-link-free') { if (q.url === '/app-link') r.setHeader('content-security-policy', 'sandbox allow-scripts'); return r.end('<meta name=viewport content="width=device-width"><body style="font:30px sans-serif"><a href="tel:5550100" style="display:block;padding:120px 20px">'+q.url+'</a>'); }
   if (q.url !== '/') { r.statusCode = 404; return r.end(); }
   if (++at >= names.length) { r.end('<h1>done'); return setTimeout(tell, 500); }
   if (mode === 'walls') r.setHeader('content-security-policy', `frame-src ${base}page`);
