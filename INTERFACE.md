@@ -12,9 +12,9 @@ The host posts one message, `"port"`, with a MessagePort. All else goes over tha
 |---|---|---|
 | `open` | `name, type, size` | Shows a file. The viewer reads it with `read`. |
 | `bytes` | `id, bytes` or `id, error` | The answer to `read` or `part`. `bytes` is an ArrayBuffer. |
-| `look` | `theme` ("light", "dark"), `colours`, `size`, `strip` | `colours` are CSS values by the names below. `size` is the root font size in px. `strip: false` hides the strip. |
+| `look` | `theme` ("light", "dark"), `colours`, `size`, `language`, `phone` | `colours` are CSS values by the names below. `size` is the root font size in px. `phone: true` has no strip, a page mark and the contents as a sheet; `false` has the strip; `null` lets the width and pointer decide. Words are English only so far. |
 | `actions` | `actions: [{id, title, icon}]` | The host's own buttons, at the strip's end. `icon` is `download`, `print` or `open`. |
-| `act` | `id` | Runs one of the viewer's own actions. |
+| `act` | `id` | Runs one of the viewer's own actions; `contents` opens the contents. |
 | `find` | `text, step` | `step` 0 is a new search, 1 the next, -1 the one before. Empty text clears it. |
 | `page` | `page` | Goes to a page. |
 | `zoom` | `step` 1, -1 or 0 (as it opened), or `to` (1 is 100%) | |
@@ -52,7 +52,7 @@ One module in `src/formats/`, with a default export of five parts. A new format 
 A `doc` may carry these; after a change, call `host.changed(doc)`:
 
 - `title`
-- `actions: [{id, title, on, group, run()}]`. Those with one `group` are one switch, such as Rendered and Source.
+- `actions: [{id, title, on, off, group, run()}]`. One that is `off` shows, greyed. Those with one `group` are one switch, such as Rendered and Source.
 - `contents: [{title, level, page, go()}]`, and `at`, the index of the one in view.
 - `pages`, `page`, `goPage(n)`
 - `zoom`, `setZoom({step, to})`
@@ -63,5 +63,6 @@ A format draws only its content.
 
 ## Colours
 
-CSS variables: `--text --muted --surface --line --accent --code --mark --mark-now --strip --round --chosen --hover`.
+CSS variables: `--text --muted --surface --line --accent --code --mark --mark-now --strip --round --chosen --hover --on-accent --danger
+--key --string --number`.
 Dark is `data-theme="dark"` on the root element.

@@ -15,7 +15,9 @@ const button = (title, name, run) => { const b = make('button', {type: 'button',
 export function frame({hostAct}) {
   const $ = id => document.getElementById(id), strip = $('strip'), side = $('contents'), el = $('doc'), note = $('note'), mark = $('mark'), shade = $('shade');
   let doc, hosts = [], open = false, sides, drawn = '';
-  const phone = matchMedia('(max-width:599px),(pointer:coarse)');
+  const small = matchMedia('(max-width:599px),(pointer:coarse)'); let said = null;
+  const phone = {get matches() { return said ?? small.matches; }}, form = () => document.documentElement.classList.toggle('phone', phone.matches);
+  small.onchange = form; form();
 
   function field() {
     const f = make('input', {className: 'pagefield', inputMode: 'numeric', value: doc.page, title: 'Page'});
@@ -32,11 +34,11 @@ export function frame({hostAct}) {
     const kids = [], acts = doc?.actions || [];
     if (doc?.contents?.length) { const b = button('Contents', 'contents', () => contents()); b.setAttribute('aria-pressed', open); kids.push(b); }
     if (doc?.pages) kids.push(...(kids.length ? [make('span', {className: 'rule'})] : []), field(), make('span', {textContent: 'of ' + doc.pages}));
-    for (const a of acts) if (!a.group) kids.push(make('button', {type: 'button', className: 'word', textContent: a.title, onclick: () => a.run()}));
+    for (const a of acts) if (!a.group) kids.push(make('button', {type: 'button', className: 'word', textContent: a.title, disabled: !!a.off, onclick: () => a.run()}));
     kids.push(make('span', {className: 'gap'}));
     for (const g of new Set(acts.map(a => a.group).filter(Boolean))) {
       const box = make('span', {className: 'switch'});
-      for (const a of acts) if (a.group === g) { const b = make('button', {type: 'button', textContent: a.title, onclick: () => a.run()}); b.setAttribute('aria-pressed', !!a.on); box.append(b); }
+      for (const a of acts) if (a.group === g) { const b = make('button', {type: 'button', textContent: a.title, disabled: !!a.off, onclick: () => a.run()}); b.setAttribute('aria-pressed', !!a.on); box.append(b); }
       kids.push(box);
     }
     if (doc?.setZoom) kids.push(button('Zoom out', 'minus', () => doc.setZoom({step: -1})), make('span', {className: 'zoom', textContent: Math.round(doc.zoom * 100) + '%'}),
@@ -74,7 +76,7 @@ export function frame({hostAct}) {
 
   function show(d) {
     doc = d;
-    const now = JSON.stringify([d.pages, d.zoom, open, d.contents?.length, (d.actions || []).map(a => [a.id, a.title, a.on]), hosts.map(a => a.id)]);
+    const now = JSON.stringify([d.pages, !!d.setZoom, d.zoom, open, d.contents?.length, (d.actions || []).map(a => [a.id, a.title, a.on, a.off]), hosts.map(a => a.id)]);
     if (now !== drawn) { drawn = now; drawStrip(); }
     for (const f of document.querySelectorAll('.pagefield')) if (f !== document.activeElement) f.value = d.page;
     if (d.pages) mark.replaceChildren(`${d.page} / ${d.pages}`, icon('updown'));
@@ -84,7 +86,7 @@ export function frame({hostAct}) {
   return {
     show, contents,
     host(a) { hosts = (a || []).slice(0, 6); drawn = ''; doc ? show(doc) : drawStrip(); },
-    strip(on) { strip.style.display = on ? '' : 'none'; },
+    phone(on) { said = on; form(); drawn = ''; if (doc) show(doc); },
     clear() { doc = null; drawn = ''; sides = null; open = false; side.hidden = shade.hidden = note.hidden = true; mark.classList.remove('on'); el.replaceChildren(); el.scrollTop = 0; el.removeAttribute('class'); drawStrip(); return el; },
     failed() {
       say('file', "This document can't be shown", make('p', {textContent: 'The file is damaged, or only part of it arrived.'}));

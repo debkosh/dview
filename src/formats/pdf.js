@@ -5,7 +5,7 @@ const CSS = `.pdf{background:var(--round)}.pdf-pages{padding:16px 0 2px;width:ma
 .pdf-page canvas,.pdf-text,.pdf-marks{position:absolute;inset:0;width:100%;height:100%}.pdf-text{overflow:hidden;line-height:1;container-type:size}
 .pdf-text span{position:absolute;color:transparent;white-space:pre;transform-origin:0 0;cursor:text;font-family:sans-serif}.pdf-text ::selection{background:rgb(14 116 233/.35)}
 .pdf-text a{position:absolute;cursor:pointer}.pdf-marks{mix-blend-mode:multiply;pointer-events:none}.pdf-marks i{position:absolute;background:var(--mark)}.pdf-marks i.now{background:var(--mark-now)}
-@media (max-width:599px),(pointer:coarse){.pdf-pages{padding-top:8px}.pdf-page{margin-bottom:8px}}`;
+.phone .pdf-pages{padding-top:8px}.phone .pdf-page{margin-bottom:8px}`;
 const PX = 96 / 72, MOST = 16e6;
 const blob = s => URL.createObjectURL(new Blob([s], {type: 'text/javascript'}));
 
@@ -37,7 +37,7 @@ export default {
   },
 
   draw(doc, el) {
-    const phone = matchMedia('(max-width:599px),(pointer:coarse)'), box = document.createElement('div'), style = document.createElement('style');
+    const phone = {get matches() { return document.documentElement.classList.contains('phone'); }}, box = document.createElement('div'), style = document.createElement('style');
     style.textContent = CSS; box.className = 'pdf-pages'; el.className = 'pdf';
     const n = doc.pages, S = doc.sizes, sheets = Array.from({length: n}, () => Object.assign(document.createElement('div'), {className: 'pdf-page'}));
     box.append(...sheets); el.replaceChildren(style, box);

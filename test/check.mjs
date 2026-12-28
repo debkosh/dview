@@ -1,0 +1,62 @@
+// The quick check, in a headless browser: npm test. Every line it prints is ok or FAIL.
+import {chromium} from 'playwright';
+import {leaked, serve} from './server.mjs';
+
+const s = await serve(0), base = `http://127.0.0.1:${s.address().port}/`, b = await chromium.launch(); let bad = 0;
+setTimeout(() => { console.log('FAIL the check ran out of time'); process.exit(2); }, 55000).unref();
+const ok = (what, yes, more = '') => { console.log(yes ? 'ok  ' : 'FAIL', what, yes ? '' : more); if (!yes) bad++; };
+async function page(file, opts = {}) {
+  const p = await b.newPage({viewport: {width: 1200, height: 820}, permissions: [], ...opts}); p.on('pageerror', e => ok('no script error', false, String(e)));
+  await p.goto(base + '#' + file); return {p, f: p.frameLocator('iframe[title=Document]'), last: t => p.evaluate(t => log.filter(m => m.t === t).at(-1), t), send: m => p.evaluate(m => port.postMessage(m), m)};
+}
+const until = async (f, ms = 8000) => { const end = Date.now() + ms; let v; while (!(v = await f().catch(() => 0)) && Date.now() < end) await new Promise(k => setTimeout(k, 50)); return v; };
+
+{
+  const {p, f, last, send} = await page('tides.pdf');
+  ok('a PDF draws, with its text over it', await until(() => f.locator('.pdf-page').first().locator('canvas + .pdf-text span').count()));
+  ok('the strip has zoom', await f.locator('#strip .zoom').count() === 1);
+  const pixels = await f.locator('canvas').first().evaluate(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 128) n++; return n; });
+  ok('its page has ink on it', pixels > 1000, pixels);
+  await f.locator('#strip [aria-label=Contents]').click(); await f.locator('#contents button', {hasText: 'Currents'}).click();
+  ok('Contents goes to the page', await until(async () => (await last('shown')).page === 3), JSON.stringify(await last('shown')));
+  await f.locator('#strip .pagefield').fill('1'); await f.locator('#strip .pagefield').press('Enter');
+  ok('and the page field', await until(async () => (await last('shown')).page === 1));
+  await send({t: 'find', text: 'rocks', step: 0}); ok('Find counts every match', await until(async () => (await last('found'))?.of === 7), JSON.stringify(await last('found')));
+  ok('and marks one as the current', await until(() => f.locator('.pdf-marks i.now').count()));
+  await send({t: 'find', text: 'rocks', step: -1}); ok('the one before the first is the last', await until(async () => (await last('found')).n === 7));
+  await send({t: 'page', page: 1}); await until(async () => (await last('shown')).page === 1);
+  const text = await f.locator('.pdf-text').first().evaluate(t => { getSelection().selectAllChildren(t); return String(getSelection()); });
+  ok('text can be selected, line by line', /The Tides, Explained\s*\n/.test(text) && /1\. Why there are two\s*\n/.test(text), JSON.stringify(text.slice(0, 120)));
+  const fits = await f.locator('.pdf-text').first().evaluate(t => { const r = t.getBoundingClientRect(); return [...t.querySelectorAll('span')].every(s => { const q = s.getBoundingClientRect(); return q.left >= r.left - 1 && q.right <= r.right + 1; }); });
+  ok('and lies on the page', fits);
+  await f.locator('.pdf-text a[title^=https]').click(); await p.waitForTimeout(100); ok('a link goes to the host', (await last('link'))?.address === 'https://example.com/tides', JSON.stringify(await last('link')));
+  await f.locator('.pdf-text a[title="Page 3"]').click(); ok('a link inside goes to its page', await until(async () => (await last('shown')).page === 3));
+  const z = (await last('shown')).zoom; await f.locator('#strip [aria-label="Zoom in"]').click(); ok('zoom in', await until(async () => (await last('shown')).zoom > z)); ok('and keeps the page', (await last('shown')).page === 3);
+  await send({t: 'print'}); ok('print gives the host the PDF', await until(async () => (await p.evaluate(() => log.filter(m => m.t === 'printable').length)) === 1));
+
+  const walls = await f.locator('body').evaluate(async (_, leak) => {
+    const r = {}, t = async (k, go) => { try { r[k] = await go(); } catch { r[k] = 'no'; } }, wait = (e, yes, no) => new Promise(k => { e[yes] = () => k('OUT'); e[no] = () => k('no'); });
+    r.origin = self.origin; await t('fetch', async () => { await fetch(leak + 'fetch', {mode: 'no-cors'}); return 'OUT'; });
+    await t('image', () => { const i = new Image; i.src = leak + 'image'; return wait(i, 'onload', 'onerror'); }); await t('socket', () => wait(new WebSocket(leak.replace('http', 'ws') + 'socket'), 'onopen', 'onerror'));
+    await t('storage', () => { localStorage.a = 1; return 'OUT'; }); await t('host', () => { parent.document.title; return 'OUT'; }); await t('popup', () => open(leak + 'popup') ? 'OUT' : 'no'); await t('top', () => { top.location = leak + 'top'; return 'OUT'; });
+    await t('eval', () => { (0, eval)('1'); return 'OUT'; }); navigator.sendBeacon(leak + 'beacon'); const i = document.createElement('iframe'); i.src = leak + 'frame'; document.body.append(i); const s = document.createElement('script'); s.src = leak + 'script'; document.body.append(s);
+    await t('worker', () => { const w = new Worker(URL.createObjectURL(new Blob([`fetch('${leak}worker').then(()=>postMessage('OUT'),()=>postMessage('no'))`]))); return new Promise(k => { w.onmessage = e => k(e.data); w.onerror = () => k('no'); }); });
+    await new Promise(k => setTimeout(k, 300)); return r;
+  }, base + 'leak/');
+  ok('the page is sealed: every way out is refused', walls.origin === 'null' && !Object.values(walls).includes('OUT') && !leaked.length, JSON.stringify(walls) + leaked);
+  await p.close();
+}
+await Promise.all([
+  (async () => {
+    const {p, f, last} = await page('locked, password tide.pdf'); await until(() => f.locator('#note input').count());
+    await f.locator('#note input').fill('wrong'); await f.locator('#note input').press('Enter'); ok('a wrong password says so', await until(() => f.getByText("That password doesn't open it.").count()));
+    await f.locator('#note input').fill('tide'); await f.locator('#note input').press('Enter'); ok('the right one opens it', await until(async () => (await last('shown'))?.pages === 4)); await p.close();
+  })(),
+  (async () => { const {p, f, last} = await page('broken.pdf'); ok('a broken PDF says it, or shows what is left', await until(async () => (await f.locator('#note h1').count()) || (await last('shown'))?.pages)); await p.close(); })(),
+  (async () => {
+    const {p, f, send, last} = await page('tides.pdf', {viewport: {width: 412, height: 860}, isMobile: true, hasTouch: true, deviceScaleFactor: 2.6}); await until(() => f.locator('.pdf-text span').count());
+    ok('a phone has no strip', !(await f.locator('#strip').isVisible())); await send({t: 'page', page: 2}); ok('and the page mark comes with a scroll', await until(() => f.locator('#mark.on').count()) && /2 \/ 4/.test(await f.locator('#mark').textContent()));
+    await send({t: 'act', id: 'contents'}); ok('the host opens Contents, as a sheet', await until(() => f.locator('#contents .goto').isVisible())); await p.close();
+  })(),
+]);
+await b.close(); s.close(); console.log(bad ? `${bad} FAILED` : 'all ok'); process.exit(bad ? 1 : 0);

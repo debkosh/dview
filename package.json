@@ -4,6 +4,13 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "scripts": { "build": "node build.mjs", "try": "node build.mjs && node test/server.mjs", "test": "node build.mjs && node test/check.mjs" },
-  "devDependencies": { "esbuild": "^0.25.0" }
+  "scripts": {
+    "build": "node build.mjs",
+    "try": "node build.mjs && node test/server.mjs",
+    "test": "node build.mjs && node test/check.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "playwright": "^1.63.0"
+  }
 }

@@ -17,7 +17,7 @@ function tell() {
   ui.show(doc);
   document.title = doc.title || '';
   say({t: 'shown', title: doc.title, pages: doc.pages, page: doc.page, zoom: doc.zoom,
-    actions: (doc.actions || []).map(({id, title, on, group}) => ({id, title, on, group})),
+    actions: [...(doc.contents?.length || doc.pages ? [{id: 'contents', title: 'Contents'}] : []), ...(doc.actions || []).map(({id, title, on, off, group}) => ({id, title, on, off, group}))],
     contents: (doc.contents || []).map(({title, level, page}) => ({title, level, page})),
     can: {find: true, print: !!doc.printable, zoom: !!doc.setZoom, page: !!doc.goPage}});
 }
@@ -52,15 +52,16 @@ async function open({name, type, size}) {
 const on = {
   open,
   bytes({id, bytes, error}) { const w = waits.get(id); waits.delete(id); if (w) bytes ? w.ok(bytes) : w.no(new Error(error || 'not given')); },
-  look({theme, colours = {}, size, strip}) {
+  look({theme, colours = {}, size, phone, language}) {
     const root = document.documentElement;
+    if (language) root.lang = language;
     if (theme) root.dataset.theme = theme;
     if (size) root.style.fontSize = size + 'px';
     for (const [k, v] of Object.entries(colours)) root.style.setProperty('--' + k, v);
-    if (strip != null) ui.strip(strip);
+    if (phone !== undefined) ui.phone(phone);
   },
   actions: ({actions}) => ui.host(actions),
-  act({id}) { id === 'contents' ? ui.contents() : doc?.actions?.find(a => a.id === id)?.run(); },
+  act({id}) { id === 'contents' ? ui.contents() : doc?.actions?.find(a => a.id === id && !a.off)?.run(); },
   async find({text, step = 0}) { const d = doc; if (d) { const r = await format.find(d, text, step); if (r && d === doc) say({t: 'found', ...r}); } },
   page: ({page}) => doc?.goPage?.(page),
   zoom: ({step, to}) => doc?.setZoom?.({step, to}),
