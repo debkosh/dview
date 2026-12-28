@@ -68,6 +68,9 @@ Take it that a hostile file runs any code it likes in the page. What stops it is
 `node test/walls.mjs` runs hostile code through each way and counts what arrives. `OPEN=1` runs it with no walls, to show that the
 count works. A browser that doesn't know `Connection-Allowlist` leaves WebRTC open.
 
+Not proven, because they don't arrive with no walls either: a page moving itself to a `data:` address, the page's icon, a manifest, a name
+lookup ahead, connecting ahead, and a service worker.
+
 The page's own policy, in `viewer.html`, is one more wall, but nothing rests on it.
 
 ## A format
