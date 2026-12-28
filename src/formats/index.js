@@ -1,7 +1,8 @@
 // The formats, one line each. The first that knows a file's ending or type shows it.
+import markdown from './markdown.js';
 import pdf from './pdf.js';
 
-const formats = [pdf];
+const formats = [pdf, markdown];
 
 export const endings = formats.flatMap(f => f.types.endings);
 export const mimes = formats.flatMap(f => f.types.mimes);
