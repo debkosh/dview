@@ -115,7 +115,7 @@ export default {
     doc.toMatch = f => { const y = tops[f.i] + f.at[0][1] * sheets[f.i].offsetHeight; if (y < el.scrollTop + 60 || y > el.scrollTop + el.clientHeight - 60) el.scrollTop = y - el.clientHeight / 3; };
 
     const scrolled = () => {
-      const p = el.scrollTop + el.clientHeight >= el.scrollHeight - 2 && el.scrollTop > 0 ? n : pageAt(el.scrollTop + el.clientHeight / 3) + 1; let at = -1; const from = el.scrollTop + 48;
+      const p = el.scrollTop + el.clientHeight >= el.scrollHeight - 2 && el.scrollTop > 0 ? n : pageAt(el.scrollTop + el.clientHeight / 3) + 1; let at = doc.contents.length ? 0 : -1; const from = el.scrollTop + 48;
       doc.contents.forEach((c, k) => { if (c.page && tops[c.page - 1] + c.top * sheets[c.page - 1].offsetHeight <= from) at = k; });
       if (p !== doc.page || at !== doc.at) { doc.page = p; doc.at = at; doc.host.changed(doc); } work();
     };
