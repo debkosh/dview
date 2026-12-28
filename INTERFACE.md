@@ -40,10 +40,28 @@ A host treats every message as coming from the document: it checks addresses, si
 
 ## What a host must do
 
-- Keep the page sealed: `sandbox allow-scripts`, nothing more.
+- Shut the page in from outside: see The walls, below.
 - While `shown` says `edited`, ask before the page is closed, reloaded or given another file, and don't put it to sleep. What was typed is only in the page until `save`.
 - On Android, let Back close the contents first: while `shown` says `open`, send `act` with `contents`.
-- Ask before following a `link`; the address comes from the file.
+- Follow a `link` only after a real press the host itself knows of, and show the whole address first: an address can carry the file's words out.
+- Take `printable` as a PDF and nothing else, and never show what the page sends as a page of the host's own.
+- Give `read` only the open file, and `part` only the names in `dist/`.
+
+## The walls
+
+Take it that a hostile file runs any code it likes in the page. What stops it is the host's, and none of it is the viewer's own code.
+
+| Way out | What stops it |
+|---|---|
+| Any request: fetch, sockets, pictures, styles, fonts, workers, loading ahead, name lookups, WebRTC | `Connection-Allowlist: ()` on the page's response. The browser and its network process hold it. |
+| The page moving itself: an address, a link, a refresh, a form, a download | The same, and `frame-src` in the host's own policy, which names only the viewer |
+| Moving the host, a new window, a saved file, another site's storage, a camera or a place | `sandbox allow-scripts` on the page's response and on the frame, and nothing more |
+| The port | The host's rules above |
+
+`node test/walls.mjs` runs hostile code through each way and counts what arrives. `OPEN=1` runs it with no walls, to show that the
+count works. A browser that doesn't know `Connection-Allowlist` leaves WebRTC open.
+
+The page's own policy, in `viewer.html`, is one more wall, but nothing rests on it.
 
 ## A format
 

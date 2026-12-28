@@ -20,8 +20,8 @@ const on = {
   shown(m) { document.title = m.title; edited = m.edited; }, found({n, of}) { $('n').textContent = `${n} of ${of}`; },
   saved({type, bytes}) { edited = false; window.savedBytes = bytes; if (!window.quiet) save(new Blob([bytes], {type}), file.name); },
   act({id}) { id === 'open' ? alert('A real host would hand the file to another app here.') : id === 'download' ? (edited ? port.postMessage({t: 'save'}) : save(file, file.name)) : port.postMessage({t: 'print'}); },
-  printable({type, bytes}) { const f = document.createElement('iframe'); f.style.display = 'none'; f.src = URL.createObjectURL(new Blob([bytes], {type})); f.onload = () => f.contentWindow.print(); document.body.append(f); },
-  link({address}) { if (/^(https?|mailto):/i.test(address) && confirm('Open ' + address + '?')) open(address, '_blank', 'noopener'); },
+  printable({type, bytes}) { if (type !== 'application/pdf') return; const f = document.createElement('iframe'); f.style.display = 'none'; f.src = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'})); f.onload = () => f.contentWindow.print(); document.body.append(f); },
+  link({address}) { if (navigator.userActivation.isActive && /^(https?|mailto):/i.test(address) && confirm('Open ' + address + '?')) open(address, '_blank', 'noopener'); },
 };
 port.onmessage = ({data}) => { if (log.push(data) > 500) log.shift(); on[data.t]?.(data); };
 $('find').onkeydown = e => { if (e.key === 'Enter') { port.postMessage({t: 'find', text: e.target.value, step: e.target.dataset.last === e.target.value ? (e.shiftKey ? -1 : 1) : 0}); e.target.dataset.last = e.target.value; } };
