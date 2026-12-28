@@ -54,11 +54,11 @@ await Promise.all([
   })(),
   (async () => {
     const {p, f, last, send} = await page('form.pdf'), field = n => f.locator(`.pdf-fields [aria-label="${n}"]`); await until(() => field('boat').count());
-    await field('boat').fill('Kittiwake'); await field('overnight').click(); await field('berth').nth(1).click(); await field('harbour').selectOption('Oban'); await field('extras').selectOption('Power');
+    await field('boat').fill('Kittiwake'); await field('overnight').click(); await field('berth, outer').click(); await field('harbour').selectOption('Oban'); await field('extras').selectOption('Power');
     ok('a field that is locked stays so', await field('ref').isDisabled()); await until(async () => (await last('shown')).edited);
     await p.evaluate(() => { window.quiet = true; port.postMessage({t: 'save'}); }); await until(() => p.evaluate(() => !!window.savedBytes)); await p.evaluate(() => open_(new File([savedBytes], 'again.pdf', {type: 'application/pdf'})));
     await until(async () => (await last('shown')).title === 'again.pdf' && await field('boat').count());
-    const got = [await field('boat').inputValue(), await field('overnight').getAttribute('aria-checked'), await field('berth').nth(1).getAttribute('aria-checked'), await field('harbour').inputValue(), await field('extras').inputValue()].join();
+    const got = [await field('boat').inputValue(), await field('overnight').getAttribute('aria-checked'), await field('berth, outer').getAttribute('aria-checked'), await field('harbour').inputValue(), await field('extras').inputValue()].join();
     ok('a filled form, saved and opened again, keeps it all', got === 'Kittiwake,true,true,Oban,Power', got); await p.close();
   })(),
   (async () => { const {p, f, last} = await page('broken.pdf'); ok('a broken PDF says it, or shows what is left', await until(async () => (await f.locator('#note h1').count()) || (await last('shown'))?.pages)); await p.close(); })(),

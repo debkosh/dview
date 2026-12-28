@@ -1,38 +1,27 @@
-// PDF, by PDFium (vendor/pdfium) in a worker. Pages are drawn as they come near, and let go when far.
-import workerSource from './pdf-worker.js?text';
+// PDF: pages in a column, drawn as they come near and let go when far. The engine is behind the calls in README.md.
+import {start} from '../engines/pdfium.js';
 
 const CSS = `.pdf{background:var(--round)}.pdf-pages{padding:16px 0 2px;width:max-content;min-width:100%}.pdf-page{position:relative;margin:0 auto 14px;background:#fff;box-shadow:0 1px 4px rgb(0 0 0/.2)}
 .pdf-page canvas,.pdf-text,.pdf-marks{position:absolute;inset:0;width:100%;height:100%}.pdf-text{overflow:hidden;line-height:1;container-type:size}
-.pdf-text span{position:absolute;color:transparent;white-space:pre;transform-origin:0 0;cursor:text;font-family:sans-serif}.pdf-text ::selection{background:rgb(14 116 233/.35)}
+.pdf-text span{position:absolute;color:transparent;white-space:pre;transform-origin:0 0;cursor:text;font-family:sans-serif}.pdf-text ::selection{background:rgb(14 116 233/.35)}.pdf-text br{position:absolute}.pdf-text br::selection{background:none}
 .pdf-text a{position:absolute;cursor:pointer}.pdf-fields{position:absolute;inset:0;container-type:size;pointer-events:none}.pdf-fields>*{position:absolute;margin:0;border:0;border-radius:2px;padding:0 2px;pointer-events:auto;background:rgb(14 165 233/.13);color:transparent;font-family:sans-serif;resize:none;appearance:none;color-scheme:light}
-.pdf-fields>:hover{background:rgb(14 165 233/.2)}.pdf-fields>:focus{outline:2px solid #0ea5e9;outline-offset:0}.pdf-fields>.pdf-type:focus{background:#fff;color:#111}.pdf-fields option{color:#111;background:#fff}.pdf-marks{mix-blend-mode:multiply;pointer-events:none}.pdf-marks i{position:absolute;background:var(--mark)}.pdf-marks i.now{background:var(--mark-now)}
+.pdf-fields>:hover{background:rgb(14 165 233/.2)}.pdf-fields>:focus{outline:2px solid #0ea5e9;outline-offset:0}.pdf-fields>.pdf-type:focus{background:#fff;color:#111}.pdf-fields>.pdf-pick{color:#111;border:1px solid transparent;background:linear-gradient(rgb(14 165 233/.13) 0 0) padding-box,#fff padding-box}.pdf-fields>:disabled{background:none;opacity:1}.pdf-fields>.pdf-pick:disabled{background:#fff padding-box}.pdf-fields>.pdf-combo{padding-right:1.4em}
+.pdf-fields>.pdf-combo:not(:disabled){background:linear-gradient(45deg,transparent 50%,#4a5567 50%) right .85em center/.35em .35em no-repeat,linear-gradient(-45deg,transparent 50%,#4a5567 50%) right .5em center/.35em .35em no-repeat,linear-gradient(rgb(14 165 233/.13) 0 0) padding-box,#fff padding-box}.pdf-fields option{color:#111}.pdf-fields option:checked{background:#bfe3f7 linear-gradient(#bfe3f7 0 0)}.pdf-marks{mix-blend-mode:multiply;pointer-events:none}.pdf-marks i{position:absolute;background:var(--mark)}.pdf-marks i.now{background:var(--mark-now)}
 .phone .pdf-pages{padding-top:8px}.phone .pdf-page{margin-bottom:8px}`;
 const PX = 96 / 72, MOST = 16e6;
-const blob = s => URL.createObjectURL(new Blob([s], {type: 'text/javascript'}));
-
-function engine() {
-  const w = new Worker(blob(workerSource)), waits = new Map(); let n = 0;
-  w.onmessage = ({data: {id, r, error}}) => { const p = waits.get(id); waits.delete(id); error ? p.no(new Error(error)) : p.ok(r); };
-  w.onerror = e => { for (const p of waits.values()) p.no(new Error(e.message || 'PDFium stopped')); waits.clear(); };
-  const ask = (what, m = {}, move = []) => new Promise((ok, no) => { waits.set(++n, {ok, no}); w.postMessage({...m, do: what, id: n}, move); });
-  return {ask, end: () => w.terminate()};
-}
-
 export default {
   types: {endings: ['.pdf'], mimes: ['application/pdf', 'application/x-pdf']},
 
   async open(file, host) {
-    const e = engine();
+    const [e, bytes] = await Promise.all([start(host.part), file.read(0, file.size)]);
     try {
-      const [wasm, js, bytes] = await Promise.all([host.part('pdfium.wasm'), host.part('pdfium.js'), file.read(0, file.size)]);
-      await e.ask('init', {wasm, js: blob(js)}, [wasm]);
-      await e.ask('load', {file: bytes.buffer}, [bytes.buffer]);
-      let r = await e.ask('open'), wrong = false;
-      while (r.error === 4) { r = await e.ask('open', {password: await host.password(wrong)}); wrong = true; }
-      if (r.error || !r.pages) throw new Error('PDFium error ' + r.error);
+      await e.load(bytes);
+      let r = await e.open(), wrong = false;
+      while (r.locked) { r = await e.open(await host.password(wrong)); wrong = true; }
+      if (r.error || !r.pages) throw new Error(r.error || 'no pages');
       const doc = {e, host, file, title: r.title, pages: r.pages, page: 1, sizes: r.sizes, zoom: 1, at: -1, found: [], now: -1, form: r.form, edited: false};
-      doc.contents = r.contents.map(c => ({...c, go: () => c.page && doc.goPage(c.page)}));
-      doc.save = async () => ({type: 'application/pdf', bytes: doc.edited ? (await e.ask('save')).px : (await file.read(0, file.size)).buffer});
+      doc.contents = r.contents.map(c => ({...c, go: () => c.page && doc.goPage(c.page, c.top)}));
+      doc.save = async () => ({type: 'application/pdf', bytes: doc.edited ? await e.save() : (await file.read(0, file.size)).buffer});
       doc.printable = doc.save;
       return doc;
     } catch (x) { e.end(); throw x; }
@@ -72,11 +61,11 @@ export default {
           if (i !== undefined) {
             const [w, h] = size(i);
             try {
-              const {px} = await doc.e.ask('draw', {i, w, h}), c = document.createElement('canvas'); c.width = w; c.height = h;
+              const px = await doc.e.draw(i, w, h), c = document.createElement('canvas'); c.width = w; c.height = h;
               c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0); sheets[i].querySelector('canvas')?.remove(); sheets[i].prepend(c); state[i].w = w;
             } catch { state[i].bad = true; }
           } else if (t !== undefined) {
-            try { words(t, await doc.e.ask('text', {i: t})); marks(t); if (doc.form) fields(t, await doc.e.ask('fields', {i: t})); } catch { state[t].bad = true; }
+            try { words(t, await doc.e.text(t)); marks(t); if (doc.form) fields(t, await doc.e.fields(t)); } catch { state[t].bad = true; }
           } else return;
         }
       } finally { busy = false; }
@@ -92,7 +81,7 @@ export default {
       }
       for (const l of links) {
         const a = document.createElement('a'), [x, y, w, h] = l.at; a.style.cssText = `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%`; a.tabIndex = 0; a.setAttribute('role', 'link');
-        a.title = l.address || 'Page ' + l.page; a.onclick = () => l.page ? doc.goPage(l.page) : doc.host.link(l.address); a.onkeydown = e => { if (e.key === 'Enter') a.onclick(); }; t.append(a);
+        a.title = l.address || 'Page ' + l.page; a.onclick = () => l.page ? doc.goPage(l.page, l.top) : doc.host.link(l.address); a.onkeydown = e => { if (e.key === 'Enter') a.onclick(); }; t.append(a);
       }
       sheets[i].querySelector('.pdf-text')?.remove(); sheets[i].append(t); state[i].text = true;
     }
@@ -100,18 +89,18 @@ export default {
     function fields(i, list) {
       sheets[i].querySelector('.pdf-fields')?.remove(); if (!list.length) return;
       const box = Object.assign(document.createElement('div'), {className: 'pdf-fields'}), H = S[2 * i + 1];
-      const fill = async m => {
-        await doc.e.ask('fill', {i, ...m}); doc.edited = true; for (const s of state) s.w = 0; doc.host.changed(doc); work();
-        const now = await doc.e.ask('fields', {i}); now.forEach(f => { const e = box.querySelector(`[data-k="${f.k}"]`); if (e && e !== document.activeElement) put(e, f); });
+      const fill = async (k, value) => {
+        await doc.e.fill(i, k, value); doc.edited = true; for (const s of state) s.w = 0; doc.host.changed(doc); work();
+        const now = await doc.e.fields(i); now.forEach(f => { const e = box.querySelector(`[data-k="${f.k}"]`); if (e && e !== document.activeElement) put(e, f); });
       };
       const put = (e, f) => { if (f.kind === 'check' || f.kind === 'radio') e.setAttribute('aria-checked', f.on); else if (f.kind === 'text') e.value = e.was = f.value; else e.selectedIndex = f.options.findIndex(o => o.on); };
       for (const f of list) {
         const mark = f.kind === 'check' || f.kind === 'radio', e = document.createElement(mark ? 'button' : f.kind === 'text' ? f.lines ? 'textarea' : 'input' : 'select'), [x, y, w, h] = f.at;
-        e.dataset.k = f.k; e.setAttribute('aria-label', f.title || f.name); if (f.needed) e.setAttribute('aria-required', 'true'); if (!mark) e.className = 'pdf-type'; if (f.secret) e.type = 'password';
-        e.style.cssText = `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%;font-size:${f.lines ? 1000 / H : Math.min(h * 65, 1200 / H)}cqh`;
-        if (mark) { e.type = 'button'; e.setAttribute('role', f.kind === 'check' ? 'checkbox' : 'radio'); e.onclick = () => fill({k: f.k, press: true}); }
-        else if (f.kind === 'text') { e.autocomplete = 'off'; e.onchange = () => fill({k: f.k, text: e.value}); }
-        else { e.append(...f.options.map(o => Object.assign(document.createElement('option'), {textContent: o.title}))); if (f.kind === 'list') e.size = Math.max(2, f.options.length); e.onchange = () => fill({k: f.k, option: e.selectedIndex}); }
+        e.dataset.k = f.k; e.setAttribute('aria-label', (f.title || f.name) + (f.choice ? ', ' + f.choice : '')); if (f.needed) e.setAttribute('aria-required', 'true'); if (!mark) e.className = 'pdf-type' + (f.kind === 'text' ? '' : ' pdf-pick pdf-' + f.kind); if (f.secret) e.type = 'password';
+        e.style.cssText = `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%;font-size:${f.points ? f.points * 100 / H : f.lines || f.kind === 'list' ? 1200 / H : Math.min(h * 65, 1200 / H)}cqh`;
+        if (mark) { e.type = 'button'; e.setAttribute('role', f.kind === 'check' ? 'checkbox' : 'radio'); e.onclick = () => fill(f.k, {press: true}); }
+        else if (f.kind === 'text') { e.autocomplete = 'off'; e.onchange = () => fill(f.k, {text: e.value}); }
+        else { e.append(...f.options.map(o => Object.assign(document.createElement('option'), {textContent: o.title}))); if (f.kind === 'list') e.size = Math.max(2, f.options.length); e.onchange = () => fill(f.k, {option: e.selectedIndex}); }
         if (f.locked) e.disabled = true; put(e, f); box.append(e);
       }
       sheets[i].append(box);
@@ -126,13 +115,13 @@ export default {
     doc.toMatch = f => { const y = tops[f.i] + f.at[0][1] * sheets[f.i].offsetHeight; if (y < el.scrollTop + 60 || y > el.scrollTop + el.clientHeight - 60) el.scrollTop = y - el.clientHeight / 3; };
 
     const scrolled = () => {
-      const p = el.scrollTop + el.clientHeight >= el.scrollHeight - 2 && el.scrollTop > 0 ? n : pageAt(el.scrollTop + el.clientHeight / 3) + 1; let at = -1;
-      doc.contents.forEach((c, k) => { if (c.page && c.page <= p) at = k; });
+      const p = el.scrollTop + el.clientHeight >= el.scrollHeight - 2 && el.scrollTop > 0 ? n : pageAt(el.scrollTop + el.clientHeight / 3) + 1; let at = -1; const from = el.scrollTop + 48;
+      doc.contents.forEach((c, k) => { if (c.page && tops[c.page - 1] + c.top * sheets[c.page - 1].offsetHeight <= from) at = k; });
       if (p !== doc.page || at !== doc.at) { doc.page = p; doc.at = at; doc.host.changed(doc); } work();
     };
     el.addEventListener('scroll', scrolled, {passive: true});
     const sized = new ResizeObserver(() => { keep(layout); doc.host.changed(doc); work(); }); sized.observe(el);
-    doc.goPage = p => { el.scrollTop = tops[Math.min(Math.max(p, 1), n) - 1] - (phone.matches ? 8 : 16); };
+    doc.goPage = (p, top = 0) => { const i = Math.min(Math.max(p, 1), n) - 1; el.scrollTop = tops[i] + top * sheets[i].offsetHeight - (phone.matches ? 8 : 16); };
     doc.setZoom = ({step, to, fit: wide}) => {
       const steps = [.25, .33, .5, .67, .75, .9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
       keep(() => { if (step === 0) mode = wide ? 'fit' : 'open'; else { mode = 'own'; doc.zoom = Math.min(5, Math.max(.1, to || (step > 0 ? steps.find(s => s > doc.zoom + .005) || 5 : steps.findLast(s => s < doc.zoom - .005) || .25))); } layout(); });
@@ -146,7 +135,7 @@ export default {
     if (text !== doc.what || !step) {
       doc.what = text; doc.found = []; doc.now = -1; const mine = doc.search = {};
       if (text) for (let k = 0, from = doc.page - 1; k < doc.pages; k++) {
-        const i = (from + k) % doc.pages, got = (await doc.e.ask('find', {i, what: text}).catch(() => [])).filter(at => at.length).map(at => ({i, at}));
+        const i = (from + k) % doc.pages, got = (await doc.e.find(i, text).catch(() => [])).filter(at => at.length).map(at => ({i, at}));
         if (doc.search !== mine) return null;
         doc.found.push(...got); if (doc.now < 0 && got.length) { doc.now = 0; doc.marks(); doc.toMatch(got[0]); }
       }

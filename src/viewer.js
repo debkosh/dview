@@ -2,14 +2,16 @@
 import {endings, mimes, formatOf} from './formats/index.js';
 import {frame} from './frame.js';
 
-let port, format, doc, opening = 0, asked = 0;
+let port, format, doc, last, opening = 0, asked = 0;
+let sheet = false;
 const waits = new Map();
 const say = (m, move = []) => port.postMessage(m, move);
 const ask = m => new Promise((ok, no) => { const id = ++asked; waits.set(id, {ok, no}); say({...m, id}); });
 
 const ui = frame({
   hostAct: id => say({t: 'act', id}),
-  changed: () => tell(),
+  changed: open => { sheet = open; tell(); },
+  reload: () => last && open(last),
 });
 
 function tell() {
@@ -19,10 +21,11 @@ function tell() {
   say({t: 'shown', title: doc.title, pages: doc.pages, page: doc.page, zoom: doc.zoom,
     actions: [...(doc.contents?.length || doc.pages ? [{id: 'contents', title: 'Contents'}] : []), ...(doc.actions || []).map(({id, title, on, off, group}) => ({id, title, on, off, group}))],
     contents: (doc.contents || []).map(({title, level, page}) => ({title, level, page})),
-    can: {find: true, print: !!doc.printable, zoom: !!doc.setZoom, page: !!doc.goPage, save: !!doc.save}, edited: !!doc.edited});
+    can: {find: true, print: !!doc.printable, zoom: !!doc.setZoom, page: !!doc.goPage, save: !!doc.save}, edited: !!doc.edited, open: sheet});
 }
 
 async function open({name, type, size}) {
+  last = {name, type, size}; sheet = false;
   const mine = ++opening;
   if (doc) { try { format.close(doc); } catch {} doc = null; }
   const el = ui.clear();
@@ -44,7 +47,7 @@ async function open({name, type, size}) {
     tell();
   } catch (e) {
     if (mine !== opening) return;
-    ui.failed();
+    ui.failed(/\.pdf$/i.test(name));
     say({t: 'failed', why: String(e?.message || e)});
   }
 }

@@ -12,19 +12,20 @@ export function icon(name) {
 const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const button = (title, name, run) => { const b = make('button', {type: 'button', title, onclick: run}, icon(name)); b.setAttribute('aria-label', title); return b; };
 
-export function frame({hostAct}) {
+export function frame({hostAct, changed, reload}) {
   const $ = id => document.getElementById(id), strip = $('strip'), side = $('contents'), el = $('doc'), note = $('note'), mark = $('mark'), shade = $('shade');
   let doc, hosts = [], open = false, sides, drawn = '';
-  const small = matchMedia('(max-width:599px),(pointer:coarse)'); let said = null;
-  const phone = {get matches() { return said ?? small.matches; }}, form = () => document.documentElement.classList.toggle('phone', phone.matches);
-  small.onchange = form; form();
+  const small = matchMedia('(max-width:599px),(pointer:coarse)'), tight = matchMedia('(max-width:719px)'); let said = null, before;
+  const phone = {get matches() { return said ?? small.matches; }}, over = () => phone.matches || tight.matches;
+  const form = () => { document.documentElement.classList.toggle('phone', phone.matches); document.documentElement.classList.toggle('over', !phone.matches && tight.matches); };
+  small.onchange = tight.onchange = () => { form(); if (doc) contents(open); }; form();
 
   function field() {
     const f = make('input', {className: 'pagefield', inputMode: 'numeric', value: doc.page, title: 'Page'});
     f.setAttribute('aria-label', 'Page'); f.style.setProperty('--digits', String(doc.pages).length);
     f.onfocus = () => f.select();
     f.onkeydown = e => {
-      if (e.key === 'Enter') { const n = parseInt(f.value, 10); if (n) doc.goPage(Math.min(Math.max(n, 1), doc.pages)); f.blur(); if (phone.matches) contents(false); }
+      if (e.key === 'Enter') { const n = parseInt(f.value, 10); if (n) doc.goPage(Math.min(Math.max(n, 1), doc.pages)); f.blur(); if (over()) contents(false); }
       if (e.key === 'Escape') f.blur();
     };
     f.onblur = () => { f.value = doc?.page ?? ''; };
@@ -43,7 +44,7 @@ export function frame({hostAct}) {
     }
     if (doc?.setZoom) kids.push(button('Zoom out', 'minus', () => doc.setZoom({step: -1})), make('span', {className: 'zoom', textContent: Math.round(doc.zoom * 100) + '%'}),
       button('Zoom in', 'plus', () => doc.setZoom({step: 1})), button('Fit width', 'fit', () => doc.setZoom({step: 0, fit: true})));
-    if (hosts.length) kids.push(make('span', {className: 'rule'}), ...hosts.map(a => button(a.title, a.icon, () => hostAct(a.id))));
+    if (hosts.length) kids.push(make('span', {className: 'rule'}), ...hosts.map(a => Object.assign(button(a.title, a.icon, () => hostAct(a.id)), {disabled: a.id === 'print' && !doc?.printable})));
     strip.replaceChildren(...kids);
   }
   function drawSide() {
@@ -52,7 +53,7 @@ export function frame({hostAct}) {
       const goto = make('div', {className: 'goto'});
       if (doc?.pages) goto.append(make('span', {textContent: 'Go to page'}), field(), 'of ' + doc.pages);
       side.replaceChildren(make('div', {className: 'handle'}), goto, make('ol', {}, ...(sides || []).map(c => {
-        const b = make('button', {type: 'button', title: c.title, onclick: () => { c.go(); if (phone.matches) contents(false); }}, make('span', {textContent: c.title}));
+        const b = make('button', {type: 'button', title: c.title, onclick: () => { c.go(); if (over()) contents(false); }}, make('span', {textContent: c.title}));
         if (c.page) b.append(make('i', {textContent: c.page}));
         b.style.setProperty('--in', Math.min(c.level || 0, 6)); return make('li', {}, b);
       })));
@@ -60,9 +61,19 @@ export function frame({hostAct}) {
     const now = side.querySelector('[aria-current]'), b = side.querySelectorAll('li button')[doc?.at];
     if (now !== b) { now?.removeAttribute('aria-current'); b?.setAttribute('aria-current', 'true'); if (open) b?.scrollIntoView({block: 'nearest'}); }
   }
-  function contents(to = !open) { open = to && !!(doc?.contents?.length || (phone.matches && doc?.pages)); side.hidden = !open; shade.hidden = !open; drawn = ''; if (doc) show(doc); }
+  function contents(to = !open) {
+    const was = open; open = to && !!(doc?.contents?.length || (phone.matches && doc?.pages)); side.hidden = !open; shade.hidden = !open || !over(); drawn = '';
+    if (doc) show(doc);
+    if (over() && open !== was) { if (open) { before = document.activeElement; (side.querySelector('[aria-current]') || side.querySelector('li button, input'))?.focus({preventScroll: true}); } else (before?.isConnected && before !== document.body ? before : strip.querySelector('[aria-label=Contents]') || el).focus({preventScroll: true}); }
+    if (open !== was) changed(open);
+  }
+  // The sheet follows a finger on its handle, and closes when let go well down.
+  let from = null;
+  side.addEventListener('pointerdown', e => { if (phone.matches && e.target.className === 'handle') { from = e.clientY; e.target.setPointerCapture(e.pointerId); } });
+  side.addEventListener('pointermove', e => { if (from !== null) side.style.transform = `translateY(${Math.max(0, e.clientY - from)}px)`; });
+  for (const t of ['pointerup', 'pointercancel']) side.addEventListener(t, e => { if (from === null) return; const far = e.clientY - from > 60; from = null; side.style.transform = ''; if (far) contents(false); });
   shade.onclick = () => contents(false);
-  addEventListener('keydown', e => { if (e.key === 'Escape' && open && phone.matches) contents(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && open && over()) contents(false); });
 
   // The page mark: it comes with a scroll, goes after two seconds, and moves the document when dragged.
   let hide, held = null, moved;
@@ -88,8 +99,9 @@ export function frame({hostAct}) {
     host(a) { hosts = (a || []).slice(0, 6); drawn = ''; doc ? show(doc) : drawStrip(); },
     phone(on) { said = on; form(); drawn = ''; if (doc) show(doc); },
     clear() { doc = null; drawn = ''; sides = null; open = false; side.hidden = shade.hidden = note.hidden = true; mark.classList.remove('on'); el.replaceChildren(); el.scrollTop = 0; el.removeAttribute('class'); drawStrip(); return el; },
-    failed() {
-      say('file', "This document can't be shown", make('p', {textContent: 'The file is damaged, or only part of it arrived.'}));
+    failed(pdf) {
+      say('file', pdf ? "This PDF can't be shown" : "This document can't be shown", make('p', {textContent: 'The file is damaged, or only part of it arrived.'}));
+      note.firstChild.append(make('button', {type: 'button', className: 'main', textContent: 'Reload', onclick: reload}));
       if (hosts.some(a => a.id === 'open')) note.firstChild.append(make('button', {type: 'button', textContent: 'Open in another app', onclick: () => hostAct('open')}));
     },
     password(wrong) {

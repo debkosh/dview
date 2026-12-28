@@ -1,4 +1,4 @@
-// PDFium in a worker: a file goes in once, and pages come out as pixels, text, links and matches.
+// PDFium's side of the calls in README.md. A file goes in once, and pages come out as pixels, text, links and matches.
 let M, doc, bytes = 0, form = 0, current = 0;
 const u8 = () => M.HEAPU8, view = (p, n) => new DataView(u8().buffer, p, n);
 const take = (n, f) => { const p = M._malloc(n); try { return f(p); } finally { M._free(p); } };
@@ -38,6 +38,8 @@ const rects = (t, g, from, count, f) => take(32, o => {
   return out;
 });
 const destPage = d => { const n = d ? M._FPDFDest_GetDestPageIndex(doc, d) : -1; return n >= 0 ? n + 1 : 0; };
+// How far down its page a place lies, as a fraction.
+const destTop = (d, p) => !p ? 0 : take(24, o => { if (!M._FPDFDest_GetLocationInPage(d, o, o + 4, o + 8, o + 12, o + 16, o + 20)) return 0; const v = view(o, 24); return v.getInt32(4, true) ? page(p - 1, g => Math.min(1, Math.max(0, box(g, 0, v.getFloat32(16, true), 0, v.getFloat32(16, true))[1]))) : 0; });
 
 const does = {
   async init({wasm, js}) {
@@ -47,7 +49,7 @@ const does = {
   load({file}) { bytes = M._malloc(file.byteLength); if (!bytes) throw new Error('too large'); u8().set(new Uint8Array(file), bytes); this.size = file.byteLength; },
   open({password}) {
     doc = cstr(password || '', p => M._FPDF_LoadMemDocument(bytes, this.size, p));
-    if (!doc) return {error: M._FPDF_GetLastError()};
+    if (!doc) { const e = M._FPDF_GetLastError(); return e === 4 ? {locked: true} : {error: 'PDFium error ' + e}; }
     const n = M._FPDF_GetPageCount(doc), sizes = new Float32Array(n * 2);
     take(8, p => { for (let i = 0; i < n; i++) { const ok = M._FPDF_GetPageSizeByIndexF(doc, i, p), v = view(p, 8); sizes[2 * i] = ok && v.getFloat32(0, true) || 612; sizes[2 * i + 1] = ok && v.getFloat32(4, true) || 792; } });
     startForms();
@@ -61,7 +63,7 @@ const does = {
         met.add(b);
         const title = take(1024, p => wide(p, Math.min(1024, M._FPDFBookmark_GetTitle(b, p, 1024))));
         let d = M._FPDFBookmark_GetDest(doc, b); if (!d) { const a = M._FPDFBookmark_GetAction(b); d = a && M._FPDFAction_GetDest(doc, a); }
-        out.push({title, level, page: destPage(d)}); walk(b, level + 1);
+        const p = destPage(d); out.push({title, level, page: p, top: destTop(d, p)}); walk(b, level + 1);
       }
     };
     walk(0, 0); return out;
@@ -76,20 +78,21 @@ const does = {
   },
   // A page's text in runs, each with its place, and its links.
   text({i}) {
-    return page(i, g => ({
+    const got = page(i, g => ({
       runs: text(g, t => take(16384, B => rects(t, g, 0, -1, (at, q) => { const n = M._FPDFText_GetBoundedText(t, ...q, B, 8191); return [...at, wide(B, n * 2).replace(/[\r\n\0]/g, '')]; }))),
       links: take(24, o => {
         const out = []; view(o, 4).setInt32(0, 0, true);
         while (out.length < 2000 && M._FPDFLink_Enumerate(g, o, o + 4)) {
           const link = view(o, 8).getInt32(4, true); if (!M._FPDFLink_GetAnnotRect(link, o + 8)) continue;
           const v = view(o + 8, 16), at = box(g, v.getFloat32(0, true), v.getFloat32(4, true), v.getFloat32(8, true), v.getFloat32(12, true)), a = M._FPDFLink_GetAction(link);
-          const to = destPage(M._FPDFLink_GetDest(doc, link) || (a && M._FPDFAction_GetDest(doc, a)));
+          const d = M._FPDFLink_GetDest(doc, link) || (a && M._FPDFAction_GetDest(doc, a)), to = destPage(d);
           const address = !to && a && M._FPDFAction_GetType(a) === 3 ? take(4096, p => { const n = M._FPDFAction_GetURIPath(doc, a, p, 4096); return n > 1 && n <= 4096 ? new TextDecoder().decode(u8().slice(p, p + n - 1)) : ''; }) : '';
-          if (to || address) out.push({at, page: to, address});
+          if (to || address) out.push({at, page: to, d, address});
         }
         return out;
       }),
     }));
+    got.links = got.links.map(({d, ...l}) => ({...l, top: destTop(d, l.page)})); return got;
   },
   // The fields of a page a person can fill: their kind, place, words and value.
   fields({i}) {
@@ -101,7 +104,7 @@ const does = {
         const kind = KIND[M._FPDFAnnot_GetFormFieldType(form, a)], flags = M._FPDFAnnot_GetFormFieldFlags(form, a), hidden = M._FPDFAnnot_GetFlags(a) & 0x22; if (!kind || hidden) return;
         const str = f => wideOut((p, m) => M[f](form, a, p, m)), count = kind === 'combo' || kind === 'list' ? Math.min(Math.max(M._FPDFAnnot_GetOptionCount(form, a), 0), 2000) : 0;
         const [l, t, r, b] = place(a);
-        out.push({k, kind, at: box(g, l, t, r, b), name: str('_FPDFAnnot_GetFormFieldName'), title: str('_FPDFAnnot_GetFormFieldAlternateName'), value: str('_FPDFAnnot_GetFormFieldValue'), locked: !!(flags & 1), needed: !!(flags & 2),
+        out.push({k, kind, at: box(g, l, t, r, b), name: str('_FPDFAnnot_GetFormFieldName'), choice: kind === 'radio' ? str('_FPDFAnnot_GetFormFieldExportValue') : '', points: take(4, p => M._FPDFAnnot_GetFontSize(form, a, p) ? view(p, 4).getFloat32(0, true) : 0), title: str('_FPDFAnnot_GetFormFieldAlternateName'), value: str('_FPDFAnnot_GetFormFieldValue'), locked: !!(flags & 1), needed: !!(flags & 2),
           lines: kind === 'text' && !!(flags & 1 << 12), secret: kind === 'text' && !!(flags & 1 << 13), on: (kind === 'check' || kind === 'radio') && !!M._FPDFAnnot_IsChecked(form, a),
           options: Array.from({length: count}, (_, o) => ({title: wideOut((p, m) => M._FPDFAnnot_GetOptionLabel(form, a, o, p, m)), on: !!M._FPDFAnnot_IsOptionSelected(form, a, o)}))});
       });

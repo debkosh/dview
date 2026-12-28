@@ -28,7 +28,7 @@ The host posts one message, `"port"`, with a MessagePort. All else goes over tha
 | `ready` | `version, endings, types` | What it can show. |
 | `read` | `id, from, length` | Asks for a piece of the file. |
 | `part` | `id, name` | Asks for a file that ships beside the viewer, such as `pdfium.wasm`. The host answers only the names it ships. |
-| `shown` | `title, pages, page, zoom, actions, contents, can, edited` | What is on show; again whenever it changes. |
+| `shown` | `title, pages, page, zoom, actions, contents, can, edited, open` | What is on show; again whenever it changes. |
 | `found` | `n, of` | |
 | `act` | `id` | One of the host's buttons was pressed. |
 | `link` | `address` | The person pressed a link. The host decides. |
@@ -37,6 +37,13 @@ The host posts one message, `"port"`, with a MessagePort. All else goes over tha
 | `failed` | `why` | Its words are on the page already. |
 
 A host treats every message as coming from the document: it checks addresses, sizes and names itself.
+
+## What a host must do
+
+- Keep the page sealed: `sandbox allow-scripts`, nothing more.
+- While `shown` says `edited`, ask before the page is closed, reloaded or given another file, and don't put it to sleep. What was typed is only in the page until `save`.
+- On Android, let Back close the contents first: while `shown` says `open`, send `act` with `contents`.
+- Ask before following a `link`; the address comes from the file.
 
 ## A format
 

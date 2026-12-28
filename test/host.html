@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>patra</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>dview</title>
 <style>:root{color-scheme:light dark}html,body{margin:0;height:100%}body{display:flex;flex-direction:column;font:14px system-ui;background:light-dark(#eef1f5,#0a0a0a);color:light-dark(#0f1419,#fafafa)}
 header{display:flex;gap:6px;padding:6px 8px;align-items:center;flex-wrap:wrap}button,input,label.b{font:inherit;color:inherit;height:28px;border:1px solid light-dark(#d5dbe3,#3a3a3a);border-radius:6px;background:light-dark(#fff,#1f1f1f);padding:0 10px;display:inline-flex;align-items:center}
 button.on{border-color:#0ea5e9}label.b input{display:none}#find{margin-left:auto;width:130px}iframe{flex:1;border:0;min-height:0}#n{min-width:52px}</style>
@@ -6,19 +6,20 @@ button.on{border-color:#0ea5e9}label.b input{display:none}#find{margin-left:auto
 <iframe sandbox="allow-scripts" src="/dist/viewer.html" title="Document"></iframe>
 <script type="module">
 const $ = id => document.getElementById(id), frame = document.querySelector('iframe'), c = new MessageChannel, port = c.port1, PARTS = ['pdfium.wasm', 'pdfium.js'];
-let file, dark = matchMedia('(prefers-color-scheme:dark)').matches; window.log = []; window.port = port;
+let file, edited = false, dark = matchMedia('(prefers-color-scheme:dark)').matches; window.log = []; window.port = port;
 const look = () => { document.documentElement.style.colorScheme = dark ? 'dark' : 'light'; $('theme').textContent = dark ? 'Light' : 'Dark'; port.postMessage({t: 'look', theme: dark ? 'dark' : 'light'}); };
 const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); };
-window.open_ = f => { file = f; port.postMessage({t: 'open', name: f.name, type: f.type, size: f.size}); };
+addEventListener('beforeunload', e => { if (edited && !window.quiet) e.preventDefault(); });
+window.open_ = f => { if (edited && !window.quiet && !confirm('Leave this file? What you filled in is not saved.')) return; edited = false; file = f; port.postMessage({t: 'open', name: f.name, type: f.type, size: f.size}); };
 const on = {
-  async ready() { look(); port.postMessage({t: 'actions', actions: [{id: 'download', title: 'Download', icon: 'download'}, {id: 'print', title: 'Print', icon: 'print'}]});
+  async ready() { look(); port.postMessage({t: 'actions', actions: [{id: 'download', title: 'Download', icon: 'download'}, {id: 'print', title: 'Print', icon: 'print'}, {id: 'open', title: 'Open in another app', icon: 'open'}]});
     const list = await (await fetch('/files')).json(); $('files').replaceChildren(...list.map(f => { const b = document.createElement('button'); b.textContent = f.name; b.onclick = async () => { for (const x of $('files').children) x.className = x === b ? 'on' : ''; const d = await (await fetch(f.url)).blob(); open_(new File([d], f.name, {type: d.type})); history.replaceState(0, '', '#' + f.name); }; return b; }));
     ([...$('files').children].find(b => b.textContent === decodeURIComponent(location.hash.slice(1))) || $('files').querySelector('button'))?.click(); },
   async read({id, from, length}) { const bytes = await file.slice(from, from + length).arrayBuffer(); port.postMessage({t: 'bytes', id, bytes}, [bytes]); },
   async part({id, name}) { if (!PARTS.includes(name)) return port.postMessage({t: 'bytes', id, error: 'no such part'}); const bytes = await (await fetch('/dist/' + name)).arrayBuffer(); port.postMessage({t: 'bytes', id, bytes}, [bytes]); },
-  shown({title}) { document.title = title; }, found({n, of}) { $('n').textContent = `${n} of ${of}`; },
-  saved({type, bytes}) { window.savedBytes = bytes; if (!window.quiet) save(new Blob([bytes], {type}), file.name); },
-  act({id}) { id === 'download' ? port.postMessage({t: 'save'}) : port.postMessage({t: 'print'}); },
+  shown(m) { document.title = m.title; edited = m.edited; }, found({n, of}) { $('n').textContent = `${n} of ${of}`; },
+  saved({type, bytes}) { edited = false; window.savedBytes = bytes; if (!window.quiet) save(new Blob([bytes], {type}), file.name); },
+  act({id}) { id === 'open' ? alert('A real host would hand the file to another app here.') : id === 'download' ? (edited ? port.postMessage({t: 'save'}) : save(file, file.name)) : port.postMessage({t: 'print'}); },
   printable({type, bytes}) { const f = document.createElement('iframe'); f.style.display = 'none'; f.src = URL.createObjectURL(new Blob([bytes], {type})); f.onload = () => f.contentWindow.print(); document.body.append(f); },
   link({address}) { if (/^(https?|mailto):/i.test(address) && confirm('Open ' + address + '?')) open(address, '_blank', 'noopener'); },
 };

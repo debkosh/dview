@@ -13,6 +13,7 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 .pagefield{height:24px;min-width:34px;width:calc(var(--digits,2)*1ch + 18px);text-align:center;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--text);font-variant-numeric:tabular-nums}
 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #body{flex:1;min-height:0;display:flex;position:relative}#doc{flex:1;min-width:0;overflow:auto;position:relative;outline:none}
+.over #contents{position:absolute;inset:0 auto 0 0;z-index:3;box-shadow:2px 0 12px rgb(0 0 0/.2)}.over #shade{display:block;position:absolute;inset:0;background:none;z-index:2}
 #contents{flex:none;width:210px;overflow:auto;border-right:1px solid var(--line);background:var(--strip);padding:8px 6px;font-size:.8125rem}
 #contents .handle,#contents .goto{display:none}
 #contents ol{list-style:none;margin:0;padding:0}#contents li button{width:100%;min-height:30px;display:flex;align-items:center;gap:8px;text-align:left;border-radius:6px;padding:4px 8px 4px calc(8px + var(--in)*14px)}
@@ -25,7 +26,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 .phone #strip{display:none}
 .phone #shade{display:block;position:fixed;inset:0;background:rgb(0 0 0/.4)}
 .phone #contents{position:fixed;inset:auto 0 0;width:auto;max-height:70%;border:0;border-radius:16px 16px 0 0;background:var(--surface);padding:0 0 12px;font-size:1rem;z-index:3}
-.phone #contents .handle{display:block;width:32px;height:4px;border-radius:2px;background:var(--line);margin:8px auto}
+.phone #contents .handle{display:block;height:24px;touch-action:none;position:sticky;top:0;background:radial-gradient(circle at 50% 50%,var(--line) 0 0) center/32px 4px no-repeat,var(--surface)}
 .phone #contents .goto{display:flex;align-items:center;gap:8px;padding:8px 20px 12px;font-weight:600}.phone #contents .goto span{flex:1}.phone #contents .pagefield{height:40px;width:64px}
 .phone #contents li button{min-height:48px;border-radius:0;padding:8px 20px 8px calc(20px + var(--in)*20px)}
 .phone #mark{display:flex;position:absolute;right:0;top:40%;height:48px;align-items:center;gap:8px;padding:0 10px 0 18px;border-radius:24px 0 0 24px;background:var(--surface);color:var(--text);font-weight:700;font-size:.875rem;box-shadow:0 1px 8px rgb(0 0 0/.3);opacity:0;pointer-events:none;transition:opacity var(--ease);touch-action:none;user-select:none;z-index:2;font-variant-numeric:tabular-nums}
