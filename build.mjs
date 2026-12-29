@@ -1,7 +1,7 @@
 // Makes dist/viewer.html, one page with its script inside and a policy that allows only that script, and the parts beside it.
 import {build} from 'esbuild';
 import {createHash} from 'node:crypto';
-import {copyFileSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
 
 const root = new URL('.', import.meta.url).pathname, {version} = JSON.parse(readFileSync(root + 'package.json'));
 const text = {name: 'text', setup(b) {
@@ -14,4 +14,10 @@ mkdirSync(root + 'dist', {recursive: true});
 writeFileSync(root + 'dist/viewer.html', readFileSync(root + 'src/viewer.html', 'utf8').replace('HASH', hash).replace('CSS', () => readFileSync(root + 'src/viewer.css', 'utf8')).replace('SCRIPT', () => script));
 copyFileSync(root + 'src/host.js', root + 'dist/host.js');
 for (const f of ['pdfium.wasm', 'pdfium.js']) copyFileSync(root + 'vendor/pdfium/' + f, root + 'dist/' + f);
+// The licences of what is in those files, for whoever ships them. PDFium's list has the Rust library's too, which this
+// build of it doesn't use; argparse is markdown-it's command line's.
+const read = f => readFileSync(root + f, 'utf8').trim(), licences = [['dview', read('LICENSE')], ['The build of PDFium, bblanchon/pdfium-binaries', read('vendor/pdfium/LICENSE')]];
+for (const f of readdirSync(root + 'vendor/pdfium/licenses').sort()) if (f !== 'rust-library.html') licences.push([f.replace(/\.(txt|md)$/, ''), read('vendor/pdfium/licenses/' + f)]);
+for (const f of ['markdown-it', 'linkify-it', 'mdurl', 'uc.micro', 'entities', 'punycode.js']) licences.push([f, read(`node_modules/${f}/` + readdirSync(root + 'node_modules/' + f).find(n => /^licen[sc]e/i.test(n)))]);
+writeFileSync(root + 'dist/LICENSES.txt', "What the viewer's files are made of, and the licence of each.\n\n" + licences.map(l => l[0]).join('\n') + '\n' + licences.map(([n, t]) => `\n${'='.repeat(78)}\n${n}\n${'='.repeat(78)}\n\n${t}\n`).join(''));
 console.log('dist/viewer.html', Math.round(script.length / 1024) + ' KB of script');
