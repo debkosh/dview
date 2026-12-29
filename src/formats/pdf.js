@@ -36,7 +36,8 @@ export default {
         for (let i = 0; i < r.pages; i++) {
           const W = r.sizes[2 * i], H = r.sizes[2 * i + 1], k = Math.min(DOTS / 72, Math.sqrt(MOST / (W * H))), w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
           const c = new OffscreenCanvas(w, h), at = `${W}pt ${H}pt`; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(await e.draw(i, w, h)), w, h), 0, 0);
-          const img = new Image(); img.src = URL.createObjectURL(await c.convertToBlob()); await img.decode(); if (!sizes.includes(at)) sizes.push(at); img.style.page = 'p' + sizes.indexOf(at); box.push(img);
+          const img = new Image(); img.src = URL.createObjectURL(await c.convertToBlob()); await img.decode(); if (!sizes.includes(at)) sizes.push(at); // A point short of its sheet: paper is counted in whole dots, and a picture a hair taller brings a blank sheet after it.
+          img.style.page = 'p' + sizes.indexOf(at); img.style.height = H - 1 + 'pt'; box.push(img);
         }
         style.textContent = sizes.map((s, i) => `@page p${i}{size:${s};margin:0}`).join(''); return [style, ...box];
       };

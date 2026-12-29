@@ -54,6 +54,17 @@ const until = async (f, ms = 8000) => { const end = Date.now() + ms; let v; whil
   await send({t: 'print', here: true}); ok('and for a host that prints this page, lays every page out', await until(async () => (await last('printable'))?.here));
   await p.emulateMedia({media: 'print'}); const paper = await f.locator('body').evaluate(b => ({seen: [...b.children].filter(e => e.getClientRects().length).map(e => e.id), wide: [...document.querySelectorAll('#paper img')].map(i => i.naturalWidth), rules: document.querySelector('#paper style').textContent}));
   ok('on paper there is nothing but the pages, at 200 dots an inch', String(paper.seen) === 'paper' && paper.wide.length === (await last('shown')).pages && paper.wide.every(w => w > 1500) && /size:\d/.test(paper.rules), JSON.stringify(paper));
+  // The same page printed for real: a sheet for each page and none between.
+  const sheets = async file => {
+    const v = await page(file); await until(async () => (await v.last('shown'))?.pages); await v.send({t: 'print', here: true}); await until(async () => (await v.last('printable'))?.here);
+    const html = await v.f.locator('body').evaluate(async () => {
+      for (const i of document.querySelectorAll('#paper img')) i.src = await fetchless(i); return document.querySelector('head style').outerHTML + document.getElementById('paper').outerHTML;
+      async function fetchless(i) { const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext('2d').drawImage(i, 0, 0); return c.toDataURL('image/jpeg'); }
+    });
+    const q = await b.newPage(); await q.setContent('<!doctype html>' + html, {waitUntil: 'load'}); const pdf = (await q.pdf({preferCSSPageSize: true, printBackground: false})).toString('latin1');
+    const want = (await v.last('shown')).pages; await q.close(); await v.p.close(); return [(pdf.match(/\/Type\s*\/Page\b/g) || []).length, want, [...new Set(pdf.match(/\/MediaBox\s*\[[^\]]*\]/g))].join()];
+  };
+  for (const file of ['tides.pdf', 'turned.pdf', 'form.pdf', 'columns.pdf']) { const [got, want, box] = await sheets(file); ok(`${file} prints a sheet for each page`, got === want, `${got} for ${want}, ${box}`); }
   await p.emulateMedia({media: 'screen'}); await f.locator('body').evaluate(() => dispatchEvent(new Event('afterprint'))); ok('and printed, they are gone', await f.locator('#paper').count() === 0);
 
   const walls = await f.locator('body').evaluate(async (_, leak) => {
