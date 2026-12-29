@@ -86,7 +86,7 @@ const on = {
   unsealed: () => ui.failed(false),
   actions: ({actions}) => ui.host(actions),
   act({id}) { id === 'contents' ? ui.contents() : doc?.actions?.find(a => a.id === id && !a.off)?.run(); },
-  async find({text, step = 0}) { const d = doc; if (d) { const r = await format.find(d, text, step); if (r && d === doc) say({t: 'found', ...r}); } },
+  async find({id, text, step = 0}) { const d = doc; if (d) { const r = await format.find(d, text, step); if (r && d === doc) say({t: 'found', id, ...r}); } },
   page: ({page}) => doc?.goPage?.(page),
   zoom: ({step, to}) => doc?.setZoom?.({step, to}),
   async save() { const d = doc; if (d?.save) { const {type, bytes} = await d.save(); d.saved = d.edits; say({t: 'saved', type, bytes}, [bytes]); } },

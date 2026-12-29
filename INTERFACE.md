@@ -19,7 +19,7 @@ JSON with `bytes: true`, then the bytes. The messages are the same. The page spe
 | `look` | `theme` ("light", "dark", "system"), `colours`, `size`, `language`, `phone` | "system" follows the system as it changes. `colours` are CSS values by the names below, or `{light, dark}` with a set for each. `size` is the root font size in px. `phone: true` has no strip, a page mark and the contents as a sheet; `false` has the strip; `null` lets the width and pointer decide. Words are English only so far. |
 | `actions` | `actions: [{id, title, icon}]` | The host's own buttons, at the strip's end. `icon` is `download`, `print` or `open`. |
 | `act` | `id` | Runs one of the viewer's own actions; `contents` opens the contents. |
-| `find` | `text, step` | `step` 0 is a new search, 1 the next, -1 the one before. Empty text clears it. |
+| `find` | `text, step`, and `id` if you like | Answered by `found` with the same `id`; a search another took over from isn't answered. `step` 0 is a new search, 1 the next, -1 the one before. Empty text clears it. |
 | `page` | `page` | Goes to a page. |
 | `zoom` | `step` 1, -1 or 0 (as it opened), or `to` (1 is 100%) | |
 | `print` | `here` | Answered by `printable`. With `here: true` the host prints this page itself, so the file never leaves it: the viewer lays its pages out for paper, each at its own size, answers with no bytes, and clears them away after `afterprint`. |
@@ -35,7 +35,7 @@ JSON with `bytes: true`, then the bytes. The messages are the same. The page spe
 | `read` | `id, from, length` | Asks for a piece of the file. |
 | `part` | `id, name` | Asks for a file that ships beside the viewer, such as `pdfium.wasm`. The host answers only the names it ships. |
 | `shown` | `title, pages, page, zoom, actions, contents, can, edited, open` | What is on show; again whenever it changes. |
-| `found` | `n, of` | |
+| `found` | `id, n, of` | The match shown, from 1, and how many there are; 0 and 0 for none. |
 | `act` | `id` | One of the host's buttons was pressed. |
 | `link` | `address` | The person pressed a link. The host decides. |
 | `printable` | `type, bytes`, or `here` | |
