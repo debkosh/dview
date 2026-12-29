@@ -6,13 +6,17 @@ The page carries its own policy: no network, no frames, no forms. It refuses to 
 
 The host posts one message, `"port"`, with a MessagePort. All else goes over that port, as objects with a `t`.
 
+Where the host is a browser's engine, there is no port to post. The engine gives the page an object, `documentHost`, before its script
+runs, with `postMessage` and `onmessage`. It takes a text or an ArrayBuffer alone, so a message is JSON, and one with bytes goes as two: the
+JSON with `bytes: true`, then the bytes. The messages are the same. The page speaks first, with `ready`.
+
 ## Host to viewer
 
 | t | Fields | |
 |---|---|---|
 | `open` | `name, type, size` | Shows a file. The viewer reads it with `read`. |
 | `bytes` | `id, bytes` or `id, error` | The answer to `read` or `part`. `bytes` is an ArrayBuffer. |
-| `look` | `theme` ("light", "dark"), `colours`, `size`, `language`, `phone` | `colours` are CSS values by the names below. `size` is the root font size in px. `phone: true` has no strip, a page mark and the contents as a sheet; `false` has the strip; `null` lets the width and pointer decide. Words are English only so far. |
+| `look` | `theme` ("light", "dark", "system"), `colours`, `size`, `language`, `phone` | "system" follows the system as it changes. `colours` are CSS values by the names below, or `{light, dark}` with a set for each. `size` is the root font size in px. `phone: true` has no strip, a page mark and the contents as a sheet; `false` has the strip; `null` lets the width and pointer decide. Words are English only so far. |
 | `actions` | `actions: [{id, title, icon}]` | The host's own buttons, at the strip's end. `icon` is `download`, `print` or `open`. |
 | `act` | `id` | Runs one of the viewer's own actions; `contents` opens the contents. |
 | `find` | `text, step` | `step` 0 is a new search, 1 the next, -1 the one before. Empty text clears it. |
@@ -20,6 +24,8 @@ The host posts one message, `"port"`, with a MessagePort. All else goes over tha
 | `zoom` | `step` 1, -1 or 0 (as it opened), or `to` (1 is 100%) | |
 | `print` | | Answered by `printable`. |
 | `save` | | Answered by `saved`: the file with what was filled in, or the file as it came. |
+| `kept` | | The host has the last `saved` safely stored. `edited` is false from here, until something more is filled in. |
+| `unsealed` | | The walls round the page don't stand, so there will be no file. The page says it can't be shown. |
 
 ## Viewer to host
 
@@ -98,13 +104,13 @@ A `doc` may carry these; after a change, call `host.changed(doc)`:
 - `contents: [{title, level, page, go()}]`, and `at`, the index of the one in view.
 - `pages`, `page`, `goPage(n)`
 - `zoom`, `setZoom({step, to})`
-- `printable()` and `save()`, which resolve to `{type, bytes}`, and `edited`, true once something was filled in
+- `printable()` and `save()`, which resolve to `{type, bytes}`, `edits`, a count that goes up with each thing filled in, and `edited`, true while some of it isn't saved
 
 The frame (`src/frame.js`) draws the strip, the contents, the phone's page mark, the password field and the failure page.
 A format draws only its content.
 
 ## Colours
 
-CSS variables: `--text --muted --surface --line --accent --code --mark --mark-now --strip --round --chosen --hover --on-accent --danger
---key --string --number`.
+CSS variables: `--text --muted --surface --line --accent --fill --code --mark --mark-now --strip --round --chosen --hover --on-accent --danger
+--key --string --number`. `--accent` is for words and lines, `--fill` for a main button, with `--on-accent` on it.
 Dark is `data-theme="dark"` on the root element.

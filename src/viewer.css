@@ -1,4 +1,4 @@
-:root{color-scheme:light;--text:#0f1419;--muted:#4a5567;--surface:#fff;--line:#d5dbe3;--accent:#0369a1;--on-accent:#fff;--code:#f1f4f8;--mark:#fde68a;--mark-now:#fb923c;--strip:#f6f8fa;--round:#e3e7ed;--chosen:rgb(14 165 233/.16);--hover:rgb(14 165 233/.08);--danger:#b91c1c;--key:#0369a1;--string:#0f766e;--number:#9a3412;--ease:100ms cubic-bezier(.2,0,0,1)}
+:root{color-scheme:light;--text:#0f1419;--muted:#4a5567;--surface:#fff;--line:#d5dbe3;--accent:#0369a1;--fill:var(--accent);--on-accent:#fff;--code:#f1f4f8;--mark:#fde68a;--mark-now:#fb923c;--strip:#f6f8fa;--round:#e3e7ed;--chosen:rgb(14 165 233/.16);--hover:rgb(14 165 233/.08);--danger:#b91c1c;--key:#0369a1;--string:#0f766e;--number:#9a3412;--ease:100ms cubic-bezier(.2,0,0,1)}
 :root[data-theme=dark]{color-scheme:dark;--text:#fafafa;--muted:#bfbfbf;--surface:#1f1f1f;--line:#3a3a3a;--accent:#38bdf8;--on-accent:#0f1419;--code:#2a2a2a;--strip:#141414;--round:#0f0f0f;--chosen:rgb(14 165 233/.24);--hover:rgb(14 165 233/.12);--danger:#f87171;--key:#7dd3fc;--string:#5eead4;--number:#fdba74}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;background:var(--surface);color:var(--text);font:.875rem/1.5 system-ui,sans-serif}
@@ -22,7 +22,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 #mark,#shade{display:none}
 #note{position:absolute;inset:0;background:var(--round);padding:15vh 24px 24px;overflow:auto}#note>div{max-width:340px;margin:0 auto}#note svg{width:32px;height:32px}#note h1{font-size:1.125rem;margin:12px 0 4px}#note p{margin:0 0 12px;color:var(--muted)}
 #note input{width:100%;height:44px;border:1px solid var(--accent);border-radius:8px;background:var(--surface);padding:0 12px;margin:8px 0 4px}#note .bad{color:var(--danger);min-height:1.5em;margin:0 0 8px}
-#note button{height:44px;padding:0 18px;border-radius:8px;font-weight:600;border:1px solid var(--line);margin-right:8px}#note button.main{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+#note button{height:44px;padding:0 18px;border-radius:8px;font-weight:600;border:1px solid var(--line);margin-right:8px}#note button.main{background:var(--fill);color:var(--on-accent);border-color:var(--fill)}
 .phone #strip{display:none}
 .phone #shade{display:block;position:fixed;inset:0;background:rgb(0 0 0/.4)}
 .phone #contents{position:fixed;inset:auto 0 0;width:auto;max-height:70%;border:0;border-radius:16px 16px 0 0;background:var(--surface);padding:0 0 12px;font-size:1rem;z-index:3}

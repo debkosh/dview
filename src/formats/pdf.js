@@ -20,9 +20,13 @@ export default {
       let r = await e.open(), wrong = false;
       while (r.locked) { r = await e.open(await host.password(wrong)); wrong = true; }
       if (r.error || !r.pages) throw new Error(r.error || 'no pages');
-      const doc = {e, host, file, title: r.title, pages: r.pages, page: 1, sizes: r.sizes, zoom: 1, at: -1, found: [], now: -1, form: r.form, signed: r.signed, edited: false};
+      const doc = {e, host, file, title: r.title, pages: r.pages, page: 1, sizes: r.sizes, zoom: 1, at: -1, found: [], now: -1, form: r.form, signed: r.signed, edited: false, edits: 0, filling: Promise.resolve()};
       doc.contents = r.contents.map(c => ({...c, go: () => c.page && doc.goPage(c.page, c.top)}));
-      doc.save = async () => ({type: 'application/pdf', bytes: doc.edited ? await e.save() : (await file.read(0, file.size)).buffer});
+      // What is being typed counts too: it is filled in as the field is left, or here.
+      doc.save = async () => {
+        const at = document.activeElement; if (at?.closest?.('.pdf-fields') && at.was !== undefined && at.value !== at.was) at.onchange();
+        await doc.filling; return {type: 'application/pdf', bytes: doc.edits ? await e.save() : (await file.read(0, file.size)).buffer};
+      };
       doc.printable = doc.save;
       return doc;
     } catch (x) { e.end(); throw x; }
@@ -90,8 +94,10 @@ export default {
     function fields(i, list) {
       sheets[i].querySelector('.pdf-fields')?.remove(); if (!list.length) return;
       const box = Object.assign(document.createElement('div'), {className: 'pdf-fields'}), H = S[2 * i + 1];
-      const fill = async (k, value) => {
-        await doc.e.fill(i, k, value); doc.edited = true; for (const s of state) s.w = 0; doc.host.changed(doc); work();
+      const touched = () => { doc.edits++; if (!doc.edited) { doc.edited = true; doc.host.changed(doc); } };
+      const fill = (k, value) => { touched(); return doc.filling = doc.filling.catch(() => {}).then(() => filled(k, value)); };
+      const filled = async (k, value) => {
+        await doc.e.fill(i, k, value); for (const s of state) s.w = 0; doc.host.changed(doc); work();
         const now = await doc.e.fields(i); now.forEach(f => { const e = box.querySelector(`[data-k="${f.k}"]`); if (e && e !== document.activeElement) put(e, f); });
       };
       const put = (e, f) => { if (f.kind === 'check' || f.kind === 'radio') e.setAttribute('aria-checked', f.on); else if (f.kind === 'text') e.value = e.was = f.value; else e.selectedIndex = f.options.findIndex(o => o.on); };
@@ -100,7 +106,7 @@ export default {
         e.dataset.k = f.k; e.setAttribute('aria-label', (f.title || f.name) + (f.choice ? ', ' + f.choice : '')); if (f.needed) e.setAttribute('aria-required', 'true'); if (!mark) e.className = 'pdf-type' + (f.kind === 'text' ? '' : ' pdf-pick pdf-' + f.kind); if (f.secret) e.type = 'password';
         e.style.cssText = `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%;font-size:${f.points ? f.points * 100 / H : f.lines || f.kind === 'list' ? 1200 / H : Math.min(h * 65, 1200 / H)}cqh`;
         if (mark) { e.type = 'button'; e.setAttribute('role', f.kind === 'check' ? 'checkbox' : 'radio'); e.onclick = () => fill(f.k, {press: true}); }
-        else if (f.kind === 'text') { e.autocomplete = 'off'; e.onchange = () => fill(f.k, {text: e.value}); }
+        else if (f.kind === 'text') { e.autocomplete = 'off'; e.oninput = touched; e.onchange = () => { e.was = e.value; return fill(f.k, {text: e.value}); }; }
         else { e.append(...f.options.map(o => Object.assign(document.createElement('option'), {textContent: o.title}))); if (f.kind === 'list') e.size = Math.max(2, f.options.length); e.onchange = () => fill(f.k, {option: e.selectedIndex}); }
         if (f.locked || doc.signed) e.disabled = true; if (doc.signed) e.title = "This PDF is signed, and filling it in would break the signature."; put(e, f); box.append(e);
       }

@@ -61,31 +61,57 @@ function fail(mine, e) {
   say({t: 'failed', why: String(e?.message || e)});
 }
 
+// The look last asked for. "system" follows the system as it changes.
+const worn = {theme: 'light', colours: {}}, night = matchMedia('(prefers-color-scheme: dark)');
+function paint() {
+  const root = document.documentElement, theme = worn.theme === 'system' ? night.matches ? 'dark' : 'light' : worn.theme;
+  root.dataset.theme = theme;
+  for (const [k, v] of Object.entries(worn.colours[theme] || worn.colours)) if (typeof v === 'string') root.style.setProperty('--' + k, v);
+}
+night.onchange = paint;
+
 const on = {
   open,
   bytes({id, bytes, error}) { const w = waits.get(id); waits.delete(id); if (w) bytes ? w.ok(bytes) : w.no(new Error(error || 'not given')); },
-  look({theme, colours = {}, size, phone, language}) {
+  look({theme, colours, size, phone, language}) {
     const root = document.documentElement;
     if (language) root.lang = language;
-    if (theme) root.dataset.theme = theme;
+    if (theme) worn.theme = theme;
+    if (colours) worn.colours = colours;
     if (size) root.style.fontSize = size + 'px';
-    for (const [k, v] of Object.entries(colours)) root.style.setProperty('--' + k, v);
+    paint();
     if (phone !== undefined) ui.phone(phone);
   },
+  // The host found that the walls round this page don't stand, so it gives no file.
+  unsealed: () => ui.failed(false),
   actions: ({actions}) => ui.host(actions),
   act({id}) { id === 'contents' ? ui.contents() : doc?.actions?.find(a => a.id === id && !a.off)?.run(); },
   async find({text, step = 0}) { const d = doc; if (d) { const r = await format.find(d, text, step); if (r && d === doc) say({t: 'found', ...r}); } },
   page: ({page}) => doc?.goPage?.(page),
   zoom: ({step, to}) => doc?.setZoom?.({step, to}),
-  async save() { if (doc?.save) { const {type, bytes} = await doc.save(); say({t: 'saved', type, bytes}, [bytes]); } },
+  async save() { const d = doc; if (d?.save) { const {type, bytes} = await d.save(); d.saved = d.edits; say({t: 'saved', type, bytes}, [bytes]); } },
+  // The host has it safe: only what is filled in after it is still to be saved.
+  kept() { if (doc && doc.edits === doc.saved && doc.edited) { doc.edited = false; tell(); } },
   async print() { if (doc?.printable) { const {type, bytes} = await doc.printable(); say({t: 'printable', type, bytes}, [bytes]); } },
 };
 
-function start(e) {
-  if (port || e.data !== 'port' || !e.ports[0]) return;
-  port = e.ports[0];
+function start(to) {
+  port = to;
   port.onmessage = ({data}) => { if (data && Object.hasOwn(on, data.t)) Promise.resolve(on[data.t](data)).catch(x => say({t: 'failed', why: String(x?.message || x)})); };
   say({t: 'ready', version: VERSION, endings, types: mimes});
 }
-if (self.origin === 'null') addEventListener('message', start);
+// Where the host is a browser's engine, its channel is there from the start and takes a text or bytes alone: a message with bytes
+// goes as two, the message with `bytes: true` and then the bytes.
+function channel(host) {
+  let head; const to = {
+    postMessage({bytes, ...m}) { host.postMessage(JSON.stringify(bytes ? {...m, bytes: true} : m)); if (bytes) host.postMessage(bytes); },
+  };
+  host.onmessage = ({data}) => {
+    if (typeof data !== 'string') { const m = head; head = null; if (m) to.onmessage({data: {...m, bytes: data}}); return; }
+    const m = JSON.parse(data); if (m.bytes) head = m; else to.onmessage({data: m});
+  };
+  return to;
+}
+if (self.origin === 'null' && self.documentHost) start(channel(self.documentHost));
+else if (self.origin === 'null') addEventListener('message', e => { if (!port && e.data === 'port' && e.ports[0]) start(e.ports[0]); });
 else document.body.textContent = 'This page has to be shown sealed: see INTERFACE.md.';

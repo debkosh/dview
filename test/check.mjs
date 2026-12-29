@@ -21,6 +21,11 @@ const until = async (f, ms = 8000) => { const end = Date.now() + ms; let v; whil
   ok('Contents goes to the page', await until(async () => (await last('shown')).page === 3), JSON.stringify(await last('shown')));
   await f.locator('#strip .pagefield').fill('1'); await f.locator('#strip .pagefield').press('Enter');
   ok('and the page field', await until(async () => (await last('shown')).page === 1));
+  const worn = () => f.locator('html').evaluate(e => e.dataset.theme + ' ' + getComputedStyle(e).getPropertyValue('--accent').trim());
+  await send({t: 'look', theme: 'system', colours: {light: {accent: '#111111'}, dark: {accent: '#eeeeee'}}});
+  await p.emulateMedia({colorScheme: 'light'}); const day = await until(async () => await worn() === 'light #111111');
+  await p.emulateMedia({colorScheme: 'dark'}); ok('the look follows the system, with a set of colours for each', day && await until(async () => await worn() === 'dark #eeeeee'), await worn());
+  await send({t: 'look', theme: 'light'}); ok('and stays light when told so', await until(async () => await worn() === 'light #111111'), await worn());
   await send({t: 'find', text: 'rocks', step: 0}); ok('Find counts every match', await until(async () => (await last('found'))?.of === 7), JSON.stringify(await last('found')));
   ok('and marks one as the current', await until(() => f.locator('.pdf-marks i.now').count()));
   await send({t: 'find', text: 'rocks', step: -1}); ok('the one before the first is the last', await until(async () => (await last('found')).n === 7));
@@ -72,7 +77,14 @@ await Promise.all([
     await p.evaluate(() => { window.quiet = true; view.save().then(b => { window.savedBytes = b; }); }); await until(() => p.evaluate(() => !!window.savedBytes)); await p.evaluate(() => open_(new File([savedBytes], 'again.pdf', {type: 'application/pdf'})));
     await until(async () => (await last('shown')).title === 'again.pdf' && await field('boat').count());
     const got = [await field('boat').inputValue(), await field('overnight').getAttribute('aria-checked'), await field('berth, outer').getAttribute('aria-checked'), await field('harbour').inputValue(), await field('extras').inputValue()].join();
-    ok('a filled form, saved and opened again, keeps it all', got === 'Kittiwake,true,true,Oban,Power', got); await p.close();
+    ok('a filled form, saved and opened again, keeps it all', got === 'Kittiwake,true,true,Oban,Power', got);
+    ok('opened again, nothing is unsaved', !(await last('shown')).edited);
+    await field('boat').evaluate(e => { e.focus(); e.setSelectionRange(99, 99); }); await field('boat').pressSequentially(' II'); ok('typing counts before the field is left', await until(async () => (await last('shown')).edited));
+    await p.evaluate(() => { window.savedBytes = null; view.save().then(b => { window.savedBytes = b; }); }); await until(() => p.evaluate(() => !!window.savedBytes));
+    await send({t: 'kept'}); ok('and once the host has the file, nothing is unsaved', await until(async () => !(await last('shown')).edited));
+    await field('boat').pressSequentially('I'); ok('until more is typed', await until(async () => (await last('shown')).edited));
+    await p.evaluate(() => open_(new File([savedBytes], 'third.pdf', {type: 'application/pdf'}))); await until(async () => (await last('shown')).title === 'third.pdf' && await field('boat').count());
+    ok('what was being typed is in the saved file', await field('boat').inputValue() === 'Kittiwake II', await field('boat').inputValue()); await p.close();
   })(),
   (async () => {
     // Drags given by words on the page: [words, right of their start, below their middle].
