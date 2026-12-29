@@ -9,6 +9,8 @@ const CSS = `.pdf{background:var(--round)}.pdf-pages{padding:16px 0 2px;width:ma
 .pdf-fields>:hover{background:rgb(14 165 233/.2)}.pdf-fields>:focus{outline:2px solid #0ea5e9;outline-offset:0}.pdf-fields>.pdf-type:focus{background:#fff;color:#111}.pdf-fields>.pdf-pick{color:#111;border:1px solid transparent;background:linear-gradient(rgb(14 165 233/.13) 0 0) padding-box,#fff padding-box}.pdf-fields>:disabled{background:none;opacity:1}.pdf-fields>.pdf-pick:disabled{background:#fff padding-box}.pdf-fields>.pdf-combo{padding-right:1.4em}
 .pdf-fields>.pdf-combo:not(:disabled){background:linear-gradient(45deg,transparent 50%,#4a5567 50%) right .85em center/.35em .35em no-repeat,linear-gradient(-45deg,transparent 50%,#4a5567 50%) right .5em center/.35em .35em no-repeat,linear-gradient(rgb(14 165 233/.13) 0 0) padding-box,#fff padding-box}.pdf-fields option{color:#111}.pdf-fields option:checked{background:#bfe3f7 linear-gradient(#bfe3f7 0 0)}.pdf-bad{margin:0;padding:24px;color:#4a5567}.pdf-marks{mix-blend-mode:multiply;pointer-events:none}.pdf-marks i{position:absolute;background:var(--mark)}.pdf-marks i.now{background:var(--mark-now)}
 .phone .pdf-pages{padding-top:8px}.phone .pdf-page{margin-bottom:8px}`;
+// Dots an inch on paper.
+const DOTS = 200;
 const PX = 96 / 72, MOST = 16e6;
 export default {
   types: {endings: ['.pdf'], mimes: ['application/pdf', 'application/x-pdf']},
@@ -23,11 +25,21 @@ export default {
       const doc = {e, host, file, title: r.title, pages: r.pages, page: 1, sizes: r.sizes, zoom: 1, at: -1, found: [], now: -1, form: r.form, signed: r.signed, edited: false, edits: 0, filling: Promise.resolve()};
       doc.contents = r.contents.map(c => ({...c, go: () => c.page && doc.goPage(c.page, c.top)}));
       // What is being typed counts too: it is filled in as the field is left, or here.
+      const filled = async () => { const at = document.activeElement; if (at?.closest?.('.pdf-fields') && at.was !== undefined && at.value !== at.was) at.onchange(); await doc.filling; };
       doc.save = async () => {
-        const at = document.activeElement; if (at?.closest?.('.pdf-fields') && at.was !== undefined && at.value !== at.was) at.onchange();
-        await doc.filling; return {type: 'application/pdf', bytes: doc.edits ? await e.save() : (await file.read(0, file.size)).buffer};
+        await filled(); return {type: 'application/pdf', bytes: doc.edits ? await e.save() : (await file.read(0, file.size)).buffer};
       };
       doc.printable = doc.save;
+      // The pages as pictures, each on paper of its own size, for a host that prints this page and not the file.
+      doc.paper = async () => {
+        await filled(); const style = document.createElement('style'), box = [], sizes = [];
+        for (let i = 0; i < r.pages; i++) {
+          const W = r.sizes[2 * i], H = r.sizes[2 * i + 1], k = Math.min(DOTS / 72, Math.sqrt(MOST / (W * H))), w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
+          const c = new OffscreenCanvas(w, h), at = `${W}pt ${H}pt`; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(await e.draw(i, w, h)), w, h), 0, 0);
+          const img = new Image(); img.src = URL.createObjectURL(await c.convertToBlob()); await img.decode(); if (!sizes.includes(at)) sizes.push(at); img.style.page = 'p' + sizes.indexOf(at); box.push(img);
+        }
+        style.textContent = sizes.map((s, i) => `@page p${i}{size:${s};margin:0}`).join(''); return [style, ...box];
+      };
       return doc;
     } catch (x) { e.end(); throw x; }
   },

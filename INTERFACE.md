@@ -22,7 +22,7 @@ JSON with `bytes: true`, then the bytes. The messages are the same. The page spe
 | `find` | `text, step` | `step` 0 is a new search, 1 the next, -1 the one before. Empty text clears it. |
 | `page` | `page` | Goes to a page. |
 | `zoom` | `step` 1, -1 or 0 (as it opened), or `to` (1 is 100%) | |
-| `print` | | Answered by `printable`. |
+| `print` | `here` | Answered by `printable`. With `here: true` the host prints this page itself, so the file never leaves it: the viewer lays its pages out for paper, each at its own size, answers with no bytes, and clears them away after `afterprint`. |
 | `save` | | Answered by `saved`: the file with what was filled in, or the file as it came. |
 | `kept` | | The host has the last `saved` safely stored. `edited` is false from here, until something more is filled in. |
 | `unsealed` | | The walls round the page don't stand, so there will be no file. The page says it can't be shown. |
@@ -38,7 +38,7 @@ JSON with `bytes: true`, then the bytes. The messages are the same. The page spe
 | `found` | `n, of` | |
 | `act` | `id` | One of the host's buttons was pressed. |
 | `link` | `address` | The person pressed a link. The host decides. |
-| `printable` | `type, bytes` | |
+| `printable` | `type, bytes`, or `here` | |
 | `saved` | `type, bytes` | |
 | `failed` | `why` | Its words are on the page already. |
 

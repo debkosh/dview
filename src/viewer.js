@@ -92,7 +92,13 @@ const on = {
   async save() { const d = doc; if (d?.save) { const {type, bytes} = await d.save(); d.saved = d.edits; say({t: 'saved', type, bytes}, [bytes]); } },
   // The host has it safe: only what is filled in after it is still to be saved.
   kept() { if (doc && doc.edits === doc.saved && doc.edited) { doc.edited = false; tell(); } },
-  async print() { if (doc?.printable) { const {type, bytes} = await doc.printable(); say({t: 'printable', type, bytes}, [bytes]); } },
+  async print({here}) {
+    if (here) {
+      if (!doc?.paper) return; const p = Object.assign(document.createElement('div'), {id: 'paper'}); p.append(...await doc.paper());
+      const old = () => { const o = document.getElementById('paper'); o?.querySelectorAll('img').forEach(i => URL.revokeObjectURL(i.src)); o?.remove(); };
+      old(); document.body.append(p); addEventListener('afterprint', old, {once: true}); say({t: 'printable', here: true}); return;
+    }
+    if (doc?.printable) { const {type, bytes} = await doc.printable(); say({t: 'printable', type, bytes}, [bytes]); } },
 };
 
 function start(to) {

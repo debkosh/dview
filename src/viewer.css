@@ -32,3 +32,5 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 .phone #mark{display:flex;position:absolute;right:0;top:40%;height:48px;align-items:center;gap:8px;padding:0 10px 0 18px;border-radius:24px 0 0 24px;background:var(--surface);color:var(--text);font-weight:700;font-size:.875rem;box-shadow:0 1px 8px rgb(0 0 0/.3);opacity:0;pointer-events:none;transition:opacity var(--ease);touch-action:none;user-select:none;z-index:2;font-variant-numeric:tabular-nums}
 .phone #mark.on{opacity:1;pointer-events:auto}.phone #mark svg{width:14px;height:20px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+#paper{display:none}
+@media print{html,body{height:auto;display:block;background:none}body>*{display:none!important}body>#paper{display:block!important}#paper img{display:block;width:100%;break-after:page;break-inside:avoid}#paper img:last-child{break-after:auto}}

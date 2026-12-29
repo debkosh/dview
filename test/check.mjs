@@ -51,6 +51,10 @@ const until = async (f, ms = 8000) => { const end = Date.now() + ms; let v; whil
   await f.locator('.pdf-text a[title="Page 3"]').click(); ok('a link inside goes to its page', await until(async () => (await last('shown')).page === 3));
   const z = (await last('shown')).zoom; await f.locator('#strip [aria-label="Zoom in"]').click(); ok('zoom in', await until(async () => (await last('shown')).zoom > z)); ok('and keeps the page', (await last('shown')).page === 3);
   await send({t: 'print'}); ok('print gives the host the PDF', await until(async () => (await p.evaluate(() => log.filter(m => m.t === 'printable').length)) === 1));
+  await send({t: 'print', here: true}); ok('and for a host that prints this page, lays every page out', await until(async () => (await last('printable'))?.here));
+  await p.emulateMedia({media: 'print'}); const paper = await f.locator('body').evaluate(b => ({seen: [...b.children].filter(e => e.getClientRects().length).map(e => e.id), wide: [...document.querySelectorAll('#paper img')].map(i => i.naturalWidth), rules: document.querySelector('#paper style').textContent}));
+  ok('on paper there is nothing but the pages, at 200 dots an inch', String(paper.seen) === 'paper' && paper.wide.length === (await last('shown')).pages && paper.wide.every(w => w > 1500) && /size:\d/.test(paper.rules), JSON.stringify(paper));
+  await p.emulateMedia({media: 'screen'}); await f.locator('body').evaluate(() => dispatchEvent(new Event('afterprint'))); ok('and printed, they are gone', await f.locator('#paper').count() === 0);
 
   const walls = await f.locator('body').evaluate(async (_, leak) => {
     const r = {}, t = async (k, go) => { try { r[k] = await go(); } catch { r[k] = 'no'; } }, wait = (e, yes, no) => new Promise(k => { e[yes] = () => k('OUT'); e[no] = () => k('no'); });
