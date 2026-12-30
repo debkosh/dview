@@ -1,0 +1,18 @@
+# Builds the web page and puts it on GitHub Pages.
+name: page
+on: {push: {branches: [main]}}
+permissions: {contents: read, pages: write, id-token: write}
+concurrency: {group: page}
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    environment: {name: github-pages, url: '${{ steps.out.outputs.page_url }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - run: npm ci --ignore-scripts && npm rebuild esbuild && npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: site}
+      - id: out
+        uses: actions/deploy-pages@v4

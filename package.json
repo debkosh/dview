@@ -1,19 +1,34 @@
 {
   "name": "dview",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
+  "description": "A document viewer in one sealed page: PDF, Markdown and JSON",
   "license": "MIT",
+  "author": "sudiptadeb",
+  "repository": "github:debkosh/dview",
+  "homepage": "https://debkosh.github.io/dview/",
   "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/host.d.ts",
+      "default": "./dist/host.js"
+    },
+    "./dist/*": "./dist/*"
+  },
+  "files": [
+    "dist",
+    "INTERFACE.md"
+  ],
   "scripts": {
     "build": "node build.mjs",
-    "try": "node build.mjs && node test/server.mjs",
-    "test": "node build.mjs && node test/walls.mjs && node test/check.mjs && node --test test/scan.test.js && node test/text.mjs"
+    "try": "node build.mjs && PAGE=1 node test/server.mjs",
+    "try-host": "node build.mjs && node test/server.mjs",
+    "test": "node build.mjs && node test/walls.mjs && node test/check.mjs && node --test test/scan.test.js && node test/text.mjs && node test/page.mjs",
+    "prepack": "node build.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",
-    "playwright": "^1.63.0"
-  },
-  "dependencies": {
+    "playwright": "^1.63.0",
     "markdown-it": "^15.2.2"
   }
 }

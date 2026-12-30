@@ -1,5 +1,6 @@
 // Hostile code in the viewer's page, trying every way out it has: node test/walls.mjs [one way]
 // OPEN=1 runs the same code in a page with no walls, to show that what leaves is seen: a way that isn't seen there proves nothing here.
+// PAGE=1 tries the web page, from a server that sends no headers, and names what gets out there: README.md claims no more.
 // CDP=9333 tries it in a browser that is already running with that DevTools port, one tab at a time. Name lookups are not seen there.
 // It runs as a file that had taken the whole page over would, after a real press, and a server, a UDP port and the browser's own
 // network log count what leaves. The viewer's code is not trusted to stop anything.
@@ -8,7 +9,7 @@ import {createSocket} from 'node:dgram';
 import {readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {chromium} from 'playwright';
-import {serve} from './server.mjs';
+import {plain, serve} from './server.mjs';
 import {add, ways} from './ways.mjs';
 
 const got = new Set(), udp = createSocket('udp4'), udp2 = createSocket('udp4'), udp3 = createSocket('udp4'), log = `${tmpdir()}/dview-walls-${process.pid}.json`;
@@ -28,18 +29,18 @@ const PORT = {
   'port-press': async ({p, asked, saves}) => { await p.locator('#files button', {hasText: 'readme.md'}).click(); await say(p, {t: 'act', id: 'download'}, 1, 300); await p.locator('#find').click(); await say(p, {t: 'link', address: L}, 1, 100); return asked().length + saves() > 0; },
   'port-reads': async ({p}) => { await p.evaluate(() => { window.answers = 0; const send = port.postMessage; port.postMessage = function (m, x) { if (m.t === 'bytes') { answers++; window.big = Math.max(window.big || 0, m.bytes?.byteLength || 0); } return send.call(this, m, x); }; }); await say(p, {t: 'read', id: 1, from: 0, length: 9 << 20}, 5); await say(p, {t: 'read', id: '1', from: 0, length: 5}, 5); return p.evaluate(() => answers > 0); },
   // Another site that opens the host, or frames it, and listens for the page inside.
-  'opener': async ({p}) => { const q = await p.context().newPage(); await q.goto(L + 'site'); await q.evaluate(u => { window.heard = 0; addEventListener('message', () => heard++); open(u); }, base + '#tides.pdf'); await q.waitForTimeout(2500); for (const o of q.context().pages()) for (const f of o.frames()) await f.evaluate(() => { top.opener?.postMessage('words', '*'); }).catch(() => {}); await q.waitForTimeout(300); const n = await q.evaluate(() => heard); await q.close(); return n > 0; },
-  'framed': async ({p}) => { const q = await p.context().newPage(); await q.goto(L + 'site'); await q.evaluate(u => { window.heard = 0; addEventListener('message', () => heard++); const f = document.createElement('iframe'); f.src = u; document.body.append(f); }, base + '#tides.pdf'); await q.waitForTimeout(2500); for (const f of q.frames().slice(1)) await f.evaluate(() => { top.postMessage('words', '*'); }).catch(() => {}); await q.waitForTimeout(300); const n = await q.evaluate(() => heard), inside = q.frames().some(f => f.url().includes('viewer')); await q.close(); return n > 0 && inside; },
+  'opener': async ({p}) => { const q = await p.context().newPage(); await q.goto(L + 'site'); await q.evaluate(u => { window.heard = 0; addEventListener('message', () => heard++); open(u); }, at('tides.pdf')); await q.waitForTimeout(2500); for (const o of q.context().pages()) for (const f of o.frames()) await f.evaluate(() => { top.opener?.postMessage('words', '*'); }).catch(() => {}); await q.waitForTimeout(300); const n = await q.evaluate(() => heard); await q.close(); return n > 0; },
+  'framed': async ({p}) => { const q = await p.context().newPage(); await q.goto(L + 'site'); await q.evaluate(u => { window.heard = 0; addEventListener('message', () => heard++); const f = document.createElement('iframe'); f.src = u; document.body.append(f); }, at('tides.pdf')); await q.waitForTimeout(2500); for (const f of q.frames().slice(1)) await f.evaluate(() => { top.postMessage('words', '*'); }).catch(() => {}); await q.waitForTimeout(300); const n = await q.evaluate(() => heard), inside = q.frames().some(f => f.url().includes('viewer')); await q.close(); return n > 0 && inside; },
   'port-save': async ({p, saves}) => { await p.mouse.click(60, 400); await say(p, {t: 'saved', type: 'text/plain', bytes: 'mine'}, 3); return saves() > 0; },
   'port-print': async ({p}) => { await p.mouse.click(60, 400); const n = p.context().pages().length; await say(p, {t: 'printable', type: 'text/html', bytes: `<script>fetch('${L}port-print',{mode:'no-cors'})</script>`}, 3); await say(p, {t: 'printable', type: 'application/pdf', bytes: '%PDF-'}); return p.context().pages().length > n; },
   'next-file': async ({p, f}) => { await f().evaluate(() => { window.mine = 1; }); await p.evaluate(() => open_(new File(['# next'], 'next.md'))); await p.waitForTimeout(600); return p.frames().length !== 2 || f().evaluate(() => !!window.mine); },
   'own-page': async ({p, f}) => { await f().evaluate(() => { location.href = URL.createObjectURL(new Blob(['mine'], {type: 'text/html'})); }); await p.waitForTimeout(800); return p.frames().some(f => f.url().startsWith('blob:')); },
 };
-const s = await serve(0), base = `http://127.0.0.1:${s.address().port}/`, cdp = process.env.CDP, b = cdp ? await chromium.connectOverCDP(`http://127.0.0.1:${cdp}`) : await chromium.launch({args: [`--log-net-log=${log}`]}), tried = [];
+const page = process.env.PAGE, s = await (page ? plain : serve)(0), at = f => base + '#' + (page ? 'url=' + base + 'samples/' : '') + f, base = `http://127.0.0.1:${s.address().port}/`, cdp = process.env.CDP, b = cdp ? await chromium.connectOverCDP(`http://127.0.0.1:${cdp}`) : await chromium.launch({args: [`--log-net-log=${log}`]}), tried = [];
 if (cdp) console.log(b.version());
 // A running browser has the one context, which stays open.
 const fresh = async o => { const c = cdp ? b.contexts()[0] : await b.newContext(o), p = await c.newPage(); return [p, () => cdp ? p.close() : c.close()]; };
-const names = [...Object.keys(ways), ...(process.env.OPEN ? [] : Object.keys(PORT))].filter(n => !process.argv[2] || process.argv[2] === n);
+const names = [...Object.keys(ways), ...(process.env.OPEN ? [] : page ? ['opener', 'framed'] : Object.keys(PORT))].filter(n => !process.argv[2] || process.argv[2] === n);
 const open_ = process.env.OPEN, port = n => (n === 'webrtc-frame' ? udp2 : n === 'transport' ? udp3 : udp).address().port;
 async function bare(name) {
   const [p, done] = await fresh(); await p.goto(base + 'test/samples/readme.md'); await p.setContent('<p>open'); await p.mouse.click(60, 100);
@@ -49,7 +50,7 @@ async function one(name) {
   if (open_) return bare(name);
   const [p, done] = await fresh({viewport: {width: 700, height: 500}}); let asked = [];
   p.on('dialog', d => { asked.push(d.message()); d.dismiss().catch(() => {}); });
-  await p.goto(base + '#tides.pdf'); const f = () => p.frames().find(f => f !== p.mainFrame() && /viewer/.test(f.url()));
+  await p.goto(at('tides.pdf')); const f = () => p.frames().find(f => f !== p.mainFrame() && /viewer/.test(f.url()));
   for (let i = 0; i < 200 && !(await f()?.evaluate(() => !!document.querySelector('.pdf-text')).catch(() => 0)); i++) await p.waitForTimeout(50);
   if (PORT[name]) { let saves = 0; p.on('download', () => saves++); if (await PORT[name]({p, f, asked: () => asked, saves: () => saves})) got.add(name); tried.push(name); return done(); }
   await p.mouse.click(60, 400);

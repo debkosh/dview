@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https: http:; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>dview</title><meta name="description" content="Open a PDF, Markdown or JSON file in your browser. It stays on your device.">
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="page.css"><script type="module" src="page.js"></script></head>
+<body>
+<main id="start">
+  <h1><img src="icon.svg" alt="" width="40" height="40">dview</h1>
+  <p class="lead">Open a PDF, Markdown or JSON file. It stays on your device.</p>
+  <label id="choose"><input type="file" id="pick" accept=".pdf,.md,.markdown,.json,application/pdf,text/markdown,application/json">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 15h6M9 18h3.500"/></svg>
+    <b>Choose a file</b><span class="drop">or drop it anywhere here</span></label>
+  <form id="web"><label for="address">Or open one from the web</label>
+    <div><input id="address" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://"><button>Open</button></div></form>
+  <div id="failed" role="alert" hidden></div>
+  <p id="samples">Nothing at hand? Try <button data-file="tides.pdf">a PDF</button>, <button data-file="form.pdf">a form</button>, <button data-file="readme.md">Markdown</button> or <button data-file="stations.json">JSON</button>.</p>
+  <footer>The file is shown in a sealed page, so code hidden in it can't reach your other sites. <a href="https://github.com/debkosh/dview">How it works</a></footer>
+</main>
+<div id="shown" hidden>
+  <header><button id="back" aria-label="Open another file" title="Open another file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <b id="name"></b>
+    <form id="find" role="search"><input id="words" type="search" placeholder="Find" aria-label="Find in the file" autocomplete="off"><span id="count" aria-live="polite"></span></form>
+    <button id="save" aria-label="Save a copy" title="Save a copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.500 10.500L12 15l4.500-4.500M5 19.500h14"/></svg></button>
+    <button id="look" aria-label="Find" title="Find"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5a6 6 0 100 12 6 6 0 000-12zM15.500 15.500L20 20"/></svg></button>
+    <button id="more" aria-label="More" title="More" popovertarget="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6h.01M12 12h.01M12 18h.01"/></svg></button></header>
+  <div id="menu" popover></div>
+  <div id="busy" role="status" hidden>Opening</div>
+  <div id="place"></div>
+</div>
+<noscript>dview needs JavaScript to show a file.</noscript>
+</body></html>

@@ -5,13 +5,12 @@ button.on{border-color:#0ea5e9}label.b input{display:none}#find{margin-left:auto
 <header><span id="files" style="display:contents"></span><label class="b">Choose a file<input type="file" id="pick"></label><input id="find" placeholder="Find"><span id="n"></span><button id="theme">Dark</button></header><main></main>
 <script type="module">
 import {dview} from '/dist/host.js';
-const $ = id => document.getElementById(id), PARTS = ['pdfium.wasm', 'pdfium.js'];
+const $ = id => document.getElementById(id);
 let file, edited = false, dark = matchMedia('(prefers-color-scheme:dark)').matches; window.log = [];
 const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); };
 const view = dview({
-  place: document.querySelector('main'), page: '/dist/viewer.html', look: () => ({theme: dark ? 'dark' : 'light'}),
+  place: document.querySelector('main'), look: () => ({theme: dark ? 'dark' : 'light'}),
   actions: [{id: 'download', title: 'Download', icon: 'download'}, {id: 'print', title: 'Print', icon: 'print'}, {id: 'open', title: 'Open in another app', icon: 'open'}],
-  part: async name => { if (!PARTS.includes(name)) throw 0; return (await fetch('/dist/' + name)).arrayBuffer(); },
   on: {
     shown(m) { document.title = m.title; edited = m.edited; }, found({n, of}) { $('n').textContent = `${n} of ${of}`; },
     link(u) { if (confirm(`Open this address at ${u.host || u.protocol}?\n\n${u.href}`)) open(u.href, '_blank', 'noopener'); },

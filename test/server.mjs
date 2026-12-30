@@ -3,11 +3,20 @@ import {createServer} from 'node:http';
 import {existsSync, readFileSync, readdirSync, statSync} from 'node:fs';
 import {extname, join, normalize} from 'node:path';
 
-const root = new URL('..', import.meta.url).pathname, types = {'.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.pdf': 'application/pdf', '.md': 'text/markdown', '.json': 'application/json'};
+const root = new URL('..', import.meta.url).pathname, types = {'.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.pdf': 'application/pdf', '.md': 'text/markdown', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml'};
 export const leaked = [];
 // W names the walls that stand, to try them one by one: W=header node test/walls.mjs
 const W = new Set((process.env.W || 'header,sandbox,csp,frame').split(','));
 const SANDBOX = 'allow-scripts' + (W.has('sandbox') ? '' : ' allow-popups allow-popups-to-escape-sandbox allow-top-navigation allow-downloads allow-forms allow-modals');
+// The web page as any place that serves files would have it: no header but the type.
+export const plain = port => new Promise(ok => {
+  const s = createServer((q, r) => {
+    const f = join(root, 'site', normalize(decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')));
+    if (!f.startsWith(root + 'site/') || !existsSync(f)) { r.statusCode = 404; return r.end(); }
+    r.setHeader('content-type', types[extname(f)] || 'application/octet-stream'); r.end(readFileSync(f));
+  });
+  s.listen(port, '127.0.0.1', () => ok(s));
+});
 export const serve = port => new Promise(ok => {
   const s = createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0]);
@@ -32,4 +41,4 @@ export const serve = port => new Promise(ok => {
   });
   s.listen(port, '127.0.0.1', () => ok(s));
 });
-if (process.argv[1] === new URL(import.meta.url).pathname) { const s = await serve(+process.argv[2] || 8917); console.log(`http://127.0.0.1:${s.address().port}/`); }
+if (process.argv[1] === new URL(import.meta.url).pathname) { const s = await (process.env.PAGE ? plain : serve)(+process.argv[2] || 8917); console.log(`http://127.0.0.1:${s.address().port}/`); }
