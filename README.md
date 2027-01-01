@@ -17,16 +17,20 @@ makes `site/`, a folder any web server can serve, at any path. It must be served
 
 ## In your own page
 
-`npm run build` also makes `dist/`, the library. Serve that folder with your page:
+    npm install @debkosh/dview
+
+The library is the folder `node_modules/@debkosh/dview/dist/`. Serve it with your page, here as `/dview/`:
 
 ```html
-<div id="place" style="display: flex; height: 600px"></div>
+<div id="place" style="height: 600px"></div>
 <script type="module">
-  import {dview, fromAddress} from './dview/host.js';
+  import {dview, fromAddress} from '/dview/host.js';
   const view = dview({place: document.getElementById('place')});
   view.open(await fromAddress('tides.pdf'));
 </script>
 ```
+
+With a bundler, import from `@debkosh/dview`, still serve that folder, and say where it is: `dview({place, files: '/dview/'})`.
 
 `open` takes any `File`, so one from a file field works as it is. The web page above is built on this same call (`web/page.js`).
 
@@ -40,8 +44,6 @@ makes `site/`, a folder any web server can serve, at any path. It must be served
 
 A press on your own page doesn't count as one in the document, and for five seconds after it no press in there does either: a link
 pressed then does nothing. So put your buttons in your page, as the web page does, and not in `actions`.
-
-It isn't on npm yet.
 
 ## How it is sealed
 

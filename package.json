@@ -1,8 +1,8 @@
 {
-  "name": "dview",
+  "name": "@debkosh/dview",
   "version": "0.1.0",
-  "private": true,
   "description": "A document viewer in one sealed page: PDF, Markdown and JSON",
+  "keywords": ["pdf", "markdown", "json", "viewer", "pdfium", "sandbox"],
   "license": "MIT",
   "author": "sudiptadeb",
   "repository": "github:debkosh/dview",
@@ -15,6 +15,7 @@
     },
     "./dist/*": "./dist/*"
   },
+  "publishConfig": {"access": "public"},
   "files": [
     "dist",
     "INTERFACE.md"
