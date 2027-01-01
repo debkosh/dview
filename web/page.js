@@ -53,7 +53,7 @@ function failed(title, words, ...row) {
 }
 async function fetched(address) {
   start(); failed(); $('address').value = address; const mine = ++asked, go = $('web').querySelector('button'); go.disabled = true;
-  try { const f = await fromAddress(address); if (mine === asked) show(f); } catch (e) {
+  try { const f = await fromAddress(new URL(address)); if (mine === asked) show(f); } catch (e) {
     if (mine !== asked) return;
     const u = URL.canParse(address) ? new URL(address) : null;
     if (e.unreadable) failed(`Couldn't open the file from ${u.host}`, "Most sites don't let another page read their files. Download it, then choose it here. If it won't download either, the site may be down.",

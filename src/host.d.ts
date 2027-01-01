@@ -26,5 +26,5 @@ export interface View {
   send(message: {t: string; [field: string]: unknown}): void;
 }
 export function dview(options: Options): View;
-/** Reads a file from an address whose site allows it (CORS). Throws with `unreadable`, or with the site's `status`. */
+/** Reads a file from an address, on your own site or one that allows it (CORS). Throws with `unreadable`, or with the site's `status`. */
 export function fromAddress(address: string | URL): Promise<File>;

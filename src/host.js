@@ -52,7 +52,7 @@ export function dview({place, files = new URL('.', import.meta.url), look = () =
 // A file from an address, as open() takes it. A site has to allow other sites to read its files (CORS): one that doesn't, and one
 // that can't be reached, look the same from here, and both throw with `unreadable`. One that answers with an error throws its `status`.
 export async function fromAddress(address) {
-  const u = new URL(address), name = decodeURIComponent(u.pathname.split('/').pop().replace(/%(?![0-9a-f]{2})/gi, '%25')) || u.host;
+  const u = new URL(address, document.baseURI), name = decodeURIComponent(u.pathname.split('/').pop().replace(/%(?![0-9a-f]{2})/gi, '%25')) || u.host;
   if (!/^https?:$/.test(u.protocol)) throw Object.assign(new Error('Not a web address'), {address: true});
   const r = await fetch(u, {credentials: 'omit', referrerPolicy: 'no-referrer'}).catch(() => { throw Object.assign(new Error('The file can\'t be read from there'), {unreadable: true}); });
   if (!r.ok) throw Object.assign(new Error('The site answered ' + r.status), {status: r.status});
