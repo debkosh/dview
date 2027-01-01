@@ -1,6 +1,6 @@
 export interface Shown { title: string; pages?: number; page?: number; zoom?: number; edited: boolean; open: boolean; actions: {id: string; title: string; on?: boolean; off?: boolean; group?: string}[]; contents: {title: string; level: number; page?: number}[]; can: {find: boolean; print: boolean; zoom: boolean; page: boolean; save: boolean} }
 export interface Options {
-  /** The element to show documents in. The viewer fills it, so give it a size and `display: flex`. */
+  /** The element to show documents in. The viewer fills it, so give it a height. */
   place: Element;
   /** The folder with the viewer's own files, ending in a slash. Beside host.js unless said. */
   files?: string | URL;

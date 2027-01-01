@@ -25,6 +25,6 @@ header button{width:40px;height:40px;border-radius:8px;display:inline-flex;align
 #menu button{display:flex;align-items:center;width:100%;min-height:48px;padding:0 14px;border-radius:8px;text-align:left}#menu button:hover{background:var(--hover)}#menu button[aria-pressed=true]{color:var(--accent);font-weight:600}#menu button[aria-pressed=true]::after{content:'';margin-left:auto;width:7px;height:13px;border:solid;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}#menu hr{border:0;border-top:1px solid var(--line);margin:6px 8px}#menu button:disabled{opacity:.4}
 #busy{flex:none;height:3px;overflow:hidden;font-size:0;margin-bottom:-3px;z-index:1;background:linear-gradient(90deg,transparent,var(--accent),transparent) 0/40% 100% no-repeat;animation:go 1.2s linear infinite}@keyframes go{from{background-position:-70% 0}to{background-position:170% 0}}
 @media (prefers-reduced-motion:reduce){#busy{animation:none;background:var(--accent)}}
-#place{flex:1;min-height:0;display:flex}#place iframe{flex:1;border:0;min-width:0}
+#place{flex:1;min-height:0}
 /* The viewer's own rule for a phone: no strip, so its buttons are in our menu. */
 @media (max-width:599px),(pointer:coarse){#failed .row>*{width:100%;justify-content:center;text-align:center}#look,#more{display:inline-flex}#save{display:none}.drop{display:none}#find{display:none}.finding #find{display:flex;flex:1}.finding #words{flex:1;width:auto;min-width:0;height:40px;font-size:1rem}.finding #name,.finding #look{display:none}}

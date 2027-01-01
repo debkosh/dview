@@ -40,6 +40,7 @@ export function dview({place, files = new URL('.', import.meta.url), look = () =
       const c = new MessageChannel(); port = c.port1;
       const mine = port; port.onmessage = ({data}) => { if (port === mine && data && Object.hasOwn(takes, data.t)) takes[data.t](data); };
       frame = Object.assign(document.createElement('iframe'), {title: 'Document', src: at('viewer.html')}); frame.setAttribute('sandbox', 'allow-scripts');
+      frame.style.cssText = 'display:block;width:100%;height:100%;border:0';
       frame.addEventListener('load', () => frame.contentWindow.postMessage('port', '*', [c.port2]), {once: true}); place.append(frame);
     },
     // Takes the file away, and with it the page that held it.
